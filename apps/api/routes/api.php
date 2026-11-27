@@ -7,6 +7,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\RefereeController;
 use App\Http\Controllers\ClubTeamController;
+use App\Http\Controllers\LoginController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -19,6 +20,15 @@ Route::get('/health', function () {
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
+
+Route::prefix('auth')->group(function () {
+    Route::post('/login', [LoginController::class, 'Login']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/me', [LoginController::class, 'Me']);
+        Route::post('/logout', [LoginController::class, 'Logout']);
+    });
+});
 
 Route::get('/clubs', [ClubController::class, 'index']);
 Route::post('/clubs', [ClubController::class, 'store']);
