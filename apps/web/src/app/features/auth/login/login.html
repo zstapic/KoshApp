@@ -1,0 +1,32 @@
+<form (ngSubmit)="submit()">
+  <div>
+    <label for="username">Korisničko ime</label>
+    <input
+      id="username"
+      name="username"
+      type="text"
+      [(ngModel)]="loginData.username"
+      autocomplete="username"
+    />
+  </div>
+
+  <div>
+    <label for="password">Lozinka</label>
+    <input
+      id="password"
+      name="password"
+      type="password"
+      [(ngModel)]="loginData.password"
+      autocomplete="current-password"
+    />
+  </div>
+
+  <button type="reset">Reset</button>
+  <button type="submit">Submit</button>
+  <button type="button" (click)="checkStatus()">Check login</button>
+  <button type="button" (click)="logout()">Log out</button>
+</form>
+
+@if (message()) {
+  <p>{{ message() }}</p>
+}
