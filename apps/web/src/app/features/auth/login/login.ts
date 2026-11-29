@@ -1,7 +1,8 @@
-
 import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { FormsModule, NgForm } from '@angular/forms';
 import { Auth, LoginRequest } from '../auth';
+import { finalize } from 'rxjs';
 
 @Component({
   imports: [FormsModule],
@@ -10,7 +11,9 @@ import { Auth, LoginRequest } from '../auth';
   templateUrl: './login.html',
 })
 export class Login {
- private auth = inject(Auth);
+  private auth = inject(Auth);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   loginData: LoginRequest = {
         username: '',
@@ -19,38 +22,29 @@ export class Login {
         client: 'web'
     };
   message = signal("");
+  submitting = signal(false);
 
-  submit(): void {
-    this.auth.login(this.loginData).subscribe({
+  submit(form: NgForm): void {
+    if (form.invalid || this.submitting()) {
+      form.control.markAllAsTouched();
+      return;
+    }
+
+    this.message.set('');
+    this.submitting.set(true);
+
+    this.auth.login(this.loginData).pipe(
+      finalize(() => this.submitting.set(false))
+    ).subscribe({
       next: () => {
-        this.message.set('Login request succeeded.');
-        
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+        const destination = returnUrl?.startsWith('/') && !returnUrl.startsWith('//')
+            ? returnUrl : '/klubovi';
+        void this.router.navigateByUrl(destination);
       },
-      error: () => {
-        this.message.set('Login failed');
-      },
-    });
-  }
-
-  checkStatus(): void{
-    this.auth.checkStatus().subscribe({
-    next: () => {
-      this.message.set('A user is logged in.');
-    },
-    error: () => {
-      this.message.set("User is not logged in");
-    },
-  });
-  }
-
-  logout(): void{
-    this.auth.logout().subscribe({
-      next: () => {
-        this.message.set('Logged out successfully.');
-      },
-      error: () => {
-        this.message.set('Logout failed.');
-      },
-    });
+      error: (error) => {
+        this.message.set(error?.error?.message ?? 'Došlo je do greške. Pokušajte ponovno.');
+        }      
+      });
   }
 }
