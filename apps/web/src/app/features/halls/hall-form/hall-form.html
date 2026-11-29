@@ -1,0 +1,22 @@
+<div class="card">
+  <h2>{{ id === null ? 'Nova dvorana' : 'Uredi dvoranu' }}</h2>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <label class="field">
+    <span>Naziv dvorane</span>
+    <input [(ngModel)]="name" />
+  </label>
+
+  <label class="field">
+    <span>Mjesto dvorane</span>
+    <input [(ngModel)]="location" />
+  </label>
+
+  <div class="actions">
+    <a class="btn btn-secondary" routerLink="/dvorane">Odustani</a>
+    <button class="btn btn-primary" (click)="save()">Spremi</button>
+  </div>
+</div>

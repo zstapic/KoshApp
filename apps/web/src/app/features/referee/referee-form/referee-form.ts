@@ -1,7 +1,7 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
-import { Referees, Referee } from '../referees';
+import { Referees } from '../referees';
 import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
@@ -15,7 +15,7 @@ export class RefereeForm {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
-  id: number | null = null;          // null = novi igrač
+  id: number | null = null;          // null = novi sudac
   firstName = signal('');
   lastName = signal('');
   error = signal('');
@@ -30,7 +30,7 @@ export class RefereeForm {
           this.firstName.set(p.first_name);
           this.lastName.set(p.last_name);
         },
-        error: () => this.error.set('Klub nije pronađen.'),
+        error: () => this.error.set('Sudac nije pronađen.'),
       });
     }
   }
@@ -41,7 +41,6 @@ export class RefereeForm {
       first_name: this.firstName(),
       last_name: this.lastName(),
     };
-    console.log(this.lastName());
 
     const request = this.id === null
       ? this.refereeService.create(input)
