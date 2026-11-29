@@ -6,6 +6,7 @@ use App\Http\Controllers\ClubController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\RefereeController;
+use App\Http\Controllers\HallController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -41,3 +42,9 @@ Route::post('/referees', [RefereeController::class, 'store']);
 Route::get('/referees/{referee}', [RefereeController::class, 'show']);
 Route::put('/referees/{referee}', [RefereeController::class, 'update']);
 Route::delete('/referees/{referee}', [RefereeController::class, 'destroy']);
+
+Route::get('/halls', [HallController::class, 'index']);
+Route::post('/halls', [HallController::class, 'store']);
+Route::get('/hall/{hall}', [HallController::class, 'show']);
+Route::put('/hall/{hall}', [HallController::class, 'update']);
+Route::delete('/hall/{hall}', [HallController::class, 'destroy']);

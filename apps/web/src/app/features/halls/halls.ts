@@ -23,7 +23,7 @@ export class Halls {
   }
 
   getOne(id: number): Observable<{ data: Hall }> {
-    return this.http.get<{ data: Hall }>(`/api/halls/${id}`);
+    return this.http.get<{ data: Hall }>(`/api/hall/${id}`);
   }
 
   create(input: HallInput): Observable<{ data: Hall }> {
@@ -31,10 +31,10 @@ export class Halls {
   }
 
   update(id: number, input: HallInput): Observable<{ data: Hall }> {
-    return this.http.put<{ data: Hall }>(`/api/halls/${id}`, input);
+    return this.http.put<{ data: Hall }>(`/api/hall/${id}`, input);
   }
 
   delete(id: number): Observable<void> {
-    return this.http.delete<void>(`/api/halls/${id}`);
+    return this.http.delete<void>(`/api/hall/${id}`);
   }
 }
