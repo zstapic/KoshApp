@@ -1,0 +1,18 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="brand">KoshApp</span>
+    <nav>
+      <a routerLink="/klubovi" routerLinkActive="active">Klubovi</a>
+      <a routerLink="/kategorije" routerLinkActive="active">Kategorije</a>
+      <a routerLink="/selekcije" routerLinkActive="active">Selekcije</a>
+      <a routerLink="/igraci" routerLinkActive="active">Igrači</a>
+      <a routerLink="/suci" routerLinkActive="active">Suci</a>
+    </nav>
+
+    <button class="logout-button" type="button" (click)="onLogout()">Odjava</button>
+  </div>
+</header>
+
+<main>
+  <router-outlet />
+</main>

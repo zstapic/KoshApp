@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { finalize, Observable, tap } from 'rxjs';
 
 export interface LoginRequest {
   username: string;
@@ -31,6 +31,9 @@ export class Auth {
         return sessionStorage.getItem(this.tokenKey);
     }
 
+    clearToken(): void{
+      sessionStorage.removeItem(this.tokenKey);
+    } 
 
     login(credentials: LoginRequest): Observable<LoginResponse> {
         return this.http.post<LoginResponse>('/api/auth/login', credentials)
@@ -48,7 +51,7 @@ export class Auth {
     logout(): Observable<unknown> {
         return this.http.post<unknown>('/api/auth/logout', {})
         .pipe(
-        tap(() => {
+        finalize(() => {
           sessionStorage.removeItem(this.tokenKey);
         }),
       );
