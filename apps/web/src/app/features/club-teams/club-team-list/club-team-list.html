@@ -1,0 +1,40 @@
+<div class="card">
+  <div class="header">
+    <h2>Selekcije</h2>
+    <a class="btn btn-primary" routerLink="/selekcije/novi">+ Nova selekcija</a>
+  </div>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Naziv</th>
+        <th>Klub</th>
+        <th>Kategorija</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (clubTeam of clubTeams(); track clubTeam.id) {
+        <tr>
+          <td class="name">{{ clubTeam.name }}</td>
+          <td>{{ clubTeam.club.name }}</td>
+          <td>{{ clubTeam.category.name }}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-secondary" [routerLink]="['/selekcije', clubTeam.id, 'uredi']">Uredi</a>
+              <button class="btn btn-danger" (click)="remove(clubTeam)">Obriši</button>
+            </div>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td class="empty" colspan="4">Još nema selekcija.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

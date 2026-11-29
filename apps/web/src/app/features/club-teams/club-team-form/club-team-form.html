@@ -1,0 +1,37 @@
+<div class="card">
+  <h2>{{ id === null ? 'Nova selekcija' : 'Uredi selekciju' }}</h2>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <label class="field">
+    <span>Klub</span>
+    <select [ngModel]="clubId()" (ngModelChange)="onClubChange($event)">
+      <option [ngValue]="null">-- odaberi klub --</option>
+      @for (club of clubs(); track club.id) {
+        <option [ngValue]="club.id">{{ club.name }}</option>
+      }
+    </select>
+  </label>
+
+  <label class="field">
+    <span>Kategorija</span>
+    <select [ngModel]="categoryId()" (ngModelChange)="onCategoryChange($event)">
+      <option [ngValue]="null">-- odaberi kategoriju --</option>
+      @for (category of categories(); track category.id) {
+        <option [ngValue]="category.id">{{ category.name }}</option>
+      }
+    </select>
+  </label>
+
+  <label class="field">
+    <span>Naziv</span>
+    <input [(ngModel)]="name" maxlength="100" placeholder="npr. KK Varaždin U15" />
+  </label>
+
+  <div class="actions">
+    <a class="btn btn-secondary" routerLink="/selekcije">Odustani</a>
+    <button class="btn btn-primary" (click)="save()" [disabled]="saving()">Spremi</button>
+  </div>
+</div>
