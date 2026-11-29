@@ -6,6 +6,7 @@ use App\Http\Controllers\ClubController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\RefereeController;
+use App\Http\Controllers\ClubTeamController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -41,3 +42,9 @@ Route::post('/referees', [RefereeController::class, 'store']);
 Route::get('/referees/{referee}', [RefereeController::class, 'show']);
 Route::put('/referees/{referee}', [RefereeController::class, 'update']);
 Route::delete('/referees/{referee}', [RefereeController::class, 'destroy']);
+
+Route::get('/club-teams', [ClubTeamController::class, 'index']);
+Route::post('/club-teams', [ClubTeamController::class, 'store']);
+Route::get('/club-teams/{club_team}', [ClubTeamController::class, 'show']);
+Route::put('/club-teams/{club_team}', [ClubTeamController::class, 'update']);
+Route::delete('/club-teams/{club_team}', [ClubTeamController::class, 'destroy']);
