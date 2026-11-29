@@ -1,6 +1,6 @@
 <div class="card">
   <div class="header">
-    <h2>Igrači</h2>
+    <h2>Suci</h2>
     <a class="btn btn-primary" routerLink="/suci/novi">+ Novi sudac</a>
   </div>
 
@@ -11,7 +11,6 @@
   <table class="table">
     <thead>
       <tr>
-        <th>Id</th>
         <th>Ime</th>
         <th>Prezime</th>
         <th></th>
@@ -20,7 +19,6 @@
     <tbody>
       @for (r of referees(); track r.id) {
         <tr>
-          <td class="name">{{ r.id }}</td>
           <td class="name">{{ r.first_name }}</td>
           <td class="name">{{ r.last_name }}</td>
           <td>
@@ -32,7 +30,7 @@
         </tr>
       } @empty {
         <tr>
-          <td class="empty" colspan="3">Još nema sudaca.</td>
+          <td class="empty" colspan="2">Još nema sudaca.</td>
         </tr>
       }
     </tbody>

@@ -7,6 +7,8 @@ import { PlayerList } from './features/players/player-list/player-list';
 import { PlayerForm } from './features/players/player-form/player-form';
 import { RefereeList } from './features/referee/referee-list/referee-list';
 import { RefereeForm } from './features/referee/referee-form/referee-form';
+import { HallList } from './features/halls/hall-list/hall-list';
+import { HallForm } from './features/halls/hall-form/hall-form';
 
 export const routes: Routes = [
     { path: 'klubovi', component: ClubList },
@@ -21,4 +23,7 @@ export const routes: Routes = [
     { path: 'suci', component: RefereeList },
     { path: 'suci/novi', component: RefereeForm },
     { path: 'suci/:id/uredi', component: RefereeForm },
+    { path: 'dvorane', component: HallList },
+    { path: 'dvorane/novi', component: HallForm },
+    { path: 'dvorane/:id/uredi', component: HallForm },
 ];
