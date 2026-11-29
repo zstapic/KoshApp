@@ -6,7 +6,9 @@ use App\Http\Controllers\ClubController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\RefereeController;
+use App\Http\Controllers\LoginController;
 use App\Http\Controllers\HallController;
+
 
 Route::get('/health', function () {
     return response()->json([

@@ -7,23 +7,46 @@ import { PlayerList } from './features/players/player-list/player-list';
 import { PlayerForm } from './features/players/player-form/player-form';
 import { RefereeList } from './features/referee/referee-list/referee-list';
 import { RefereeForm } from './features/referee/referee-form/referee-form';
+import { ClubTeamList } from './features/club-teams/club-team-list/club-team-list';
+import { ClubTeamForm } from './features/club-teams/club-team-form/club-team-form';
 import { HallList } from './features/halls/hall-list/hall-list';
 import { HallForm } from './features/halls/hall-form/hall-form';
+import { Login } from './features/auth/login/login';
+import { AppShell } from './app-shell/app-shell';
+import { authGuard, guestGuard } from './features/auth/auth-guard';
 
 export const routes: Routes = [
-    { path: 'klubovi', component: ClubList },
-    { path: 'klubovi/novi', component: ClubForm },
-    { path: 'klubovi/:id/uredi', component: ClubForm },
-    { path: 'kategorije', component: CategoryList },
-    { path: 'kategorije/novi', component: CategoryForm },
-    { path: 'kategorije/:id/uredi', component: CategoryForm },
-    { path: 'igraci', component: PlayerList },
-    { path: 'igraci/novi', component: PlayerForm },
-    { path: 'igraci/:id/uredi', component: PlayerForm },
-    { path: 'suci', component: RefereeList },
-    { path: 'suci/novi', component: RefereeForm },
-    { path: 'suci/:id/uredi', component: RefereeForm },
-    { path: 'dvorane', component: HallList },
-    { path: 'dvorane/novi', component: HallForm },
-    { path: 'dvorane/:id/uredi', component: HallForm },
+  {
+    path: 'login',
+    component: Login,
+    canActivate: [guestGuard],
+  },
+  {
+    path: '',
+    component: AppShell,
+    canActivateChild: [authGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'klubovi' },
+      { path: 'klubovi', component: ClubList },
+      { path: 'klubovi/novi', component: ClubForm },
+      { path: 'klubovi/:id/uredi', component: ClubForm },
+      { path: 'kategorije', component: CategoryList },
+      { path: 'kategorije/novi', component: CategoryForm },
+      { path: 'kategorije/:id/uredi', component: CategoryForm },
+      { path: 'igraci', component: PlayerList },
+      { path: 'igraci/novi', component: PlayerForm },
+      { path: 'igraci/:id/uredi', component: PlayerForm },
+      { path: 'suci', component: RefereeList },
+      { path: 'suci/novi', component: RefereeForm },
+      { path: 'suci/:id/uredi', component: RefereeForm },
+      { path: 'selekcije', component: ClubTeamList },
+      { path: 'selekcije/novi', component: ClubTeamForm },
+      { path: 'selekcije/:id/uredi', component: ClubTeamForm },
+      { path: 'dvorane', component: HallList },
+      { path: 'dvorane/novi', component: HallForm },
+      { path: 'dvorane/:id/uredi', component: HallForm },
+      { path: 'login', component: Login },
+    ],
+  },
+    { path: '**', redirectTo: 'klubovi' },
 ];
