@@ -6,6 +6,7 @@ use App\Http\Controllers\ClubController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\RefereeController;
+use App\Http\Controllers\ClubTeamController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\HallController;
 
@@ -59,3 +60,9 @@ Route::post('/halls', [HallController::class, 'store']);
 Route::get('/hall/{hall}', [HallController::class, 'show']);
 Route::put('/hall/{hall}', [HallController::class, 'update']);
 Route::delete('/hall/{hall}', [HallController::class, 'destroy']);
+
+Route::get('/club-teams', [ClubTeamController::class, 'index']);
+Route::post('/club-teams', [ClubTeamController::class, 'store']);
+Route::get('/club-teams/{club_team}', [ClubTeamController::class, 'show']);
+Route::put('/club-teams/{club_team}', [ClubTeamController::class, 'update']);
+Route::delete('/club-teams/{club_team}', [ClubTeamController::class, 'destroy']);

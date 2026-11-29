@@ -20,7 +20,7 @@ export class HallList {
     }
   
     remove(hall: Hall) {
-        if (!confirm(`Obrisati suca ${hall.name} ${hall.location}?`)) return;
+        if (!confirm(`Obrisati dvoranu ${hall.name}, u mjestu ${hall.location}?`)) return;
         this.error.set('');
         this.hallService.delete(hall.id).subscribe({
           next: () => this.halls.update(list => list.filter(r => r.id !== hall.id)),
