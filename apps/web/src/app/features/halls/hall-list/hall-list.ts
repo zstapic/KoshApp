@@ -11,21 +11,21 @@ import { Hall, Halls } from '../halls';
 })
 export class HallList {
   private hallService=inject(Halls);
-    halls=signal<Hall[]>([]);
-    error=signal('');
+  halls=signal<Hall[]>([]);
+  error=signal('');
     
   
-    ngOnInit(){
-      this.hallService.getAll().subscribe(res=>this.halls.set(res.data));
-    }
+  ngOnInit(){
+    this.hallService.getAll().subscribe(res=>this.halls.set(res.data));
+  }
   
-    remove(hall: Hall) {
-        if (!confirm(`Obrisati dvoranu ${hall.name}, u mjestu ${hall.location}?`)) return;
-        this.error.set('');
-        this.hallService.delete(hall.id).subscribe({
-          next: () => this.halls.update(list => list.filter(r => r.id !== hall.id)),
-          error: (err: HttpErrorResponse) =>
-            this.error.set(err.error?.message ?? 'Brisanje nije uspjelo.'),
-        });
-      }
+  remove(hall: Hall) {
+    if (!confirm(`Obrisati dvoranu ${hall.name}, u mjestu ${hall.location}?`)) return;
+    this.error.set('');
+    this.hallService.delete(hall.id).subscribe({
+      next: () => this.halls.update(list => list.filter(r => r.id !== hall.id)),
+      error: (err: HttpErrorResponse) =>
+        this.error.set(err.error?.message ?? 'Brisanje nije uspjelo.'),
+    });
+  }
 }

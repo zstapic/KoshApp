@@ -75,5 +75,5 @@ Route::delete('/club-teams/{club_team}/rosters/{season}/players/{player}', [Rost
 Route::get('/users', [UserController::class, 'index']);
 Route::post('/users', [UserController::class, 'store']);
 Route::get('/user/{user}', [UserController::class, 'show']);
-Route::put('/userr/{user}', [UserController::class, 'update']);
+Route::put('/user/{user}', [UserController::class, 'update']);
 Route::delete('/user/{user}', [UserController::class, 'destroy']);

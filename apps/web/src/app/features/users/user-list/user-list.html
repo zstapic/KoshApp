@@ -1,1 +1,40 @@
-<p>user-list works!</p>
+<div class="card">
+  <div class="header">
+    <h2>Dvorane</h2>
+    <a class="btn btn-primary" routerLink="/korisnici/novi">+ Novi korisnik</a>
+  </div>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Korisničko ime</th>
+        <th>Uloga</th>
+        <th>Aktivan</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (u of users(); track u.id) {
+        <tr>
+          <td class="name">{{ u.username }}</td>
+          <td class="name">{{ u.role }}</td>
+          <td class="name">{{ u.active }}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-secondary" [routerLink]="['/korisnici', u.id, 'uredi']">Uredi</a>
+              <button class="btn btn-danger" (click)="remove(u)">Obriši</button>
+            </div>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td class="empty" colspan="2">Još nema dvorana.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

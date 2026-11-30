@@ -1,1 +1,37 @@
-<p>user-form works!</p>
+<div class="card">
+  <h2>{{ id === null ? 'Nova dvorana' : 'Uredi dvoranu' }}</h2>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <label class="field">
+    <span>Korisničko ime</span>
+    <input [(ngModel)]="username" />
+  </label>
+
+  <label class="field">
+    <span>Uloga</span>
+    <select [(ngModel)]="role">
+        <option [ngValue]="null" selected="true">-- odaberi ulogu --</option>
+        <option value="Sadmin">SuperAdmin</option>
+        <option value="adminS">AdminSaveza</option>
+        <option value="zapis">Zapisničar</option>
+    </select>
+  </label>
+
+  <label class="checkbox" >
+    <input type="checkbox" [(ngModel)]="active" checked/>
+           Aktivan
+  </label>
+
+  <label class="field" [(ngModel)]="password">
+    <span>Lozinka</span>
+    <input [(ngModel)]="password" />
+  </label>
+
+  <div class="actions">
+    <a class="btn btn-secondary" routerLink="/korisnici">Odustani</a>
+    <button class="btn btn-primary" (click)="save()">Spremi</button>
+  </div>
+</div>

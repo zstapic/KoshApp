@@ -15,6 +15,8 @@ import { ClubTeamRoster } from './features/club-teams/club-team-roster/club-team
 import { Login } from './features/auth/login/login';
 import { AppShell } from './app-shell/app-shell';
 import { authGuard, guestGuard } from './features/auth/auth-guard';
+import { UserList } from './features/users/user-list/user-list';
+import { UserForm } from './features/users/user-form/user-form';
 
 export const routes: Routes = [
   {
@@ -47,6 +49,9 @@ export const routes: Routes = [
       { path: 'dvorane/novi', component: HallForm },
       { path: 'dvorane/:id/uredi', component: HallForm },
       { path: 'selekcije/:id/kadar', component: ClubTeamRoster },
+      { path: 'korisnici', component: UserList },
+      { path: 'korisnici/novi', component: UserForm },
+      { path: 'korisnici/:id/uredi', component: UserForm },
       { path: 'login', component: Login },
     ],
   },
