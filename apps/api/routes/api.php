@@ -9,7 +9,7 @@ use App\Http\Controllers\RefereeController;
 use App\Http\Controllers\ClubTeamController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\HallController;
-
+use App\Http\Controllers\RosterController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -66,3 +66,7 @@ Route::post('/club-teams', [ClubTeamController::class, 'store']);
 Route::get('/club-teams/{club_team}', [ClubTeamController::class, 'show']);
 Route::put('/club-teams/{club_team}', [ClubTeamController::class, 'update']);
 Route::delete('/club-teams/{club_team}', [ClubTeamController::class, 'destroy']);
+
+Route::get('/club-teams/{club_team}/rosters/{season}/players', [RosterController::class, 'index']);
+Route::post('/club-teams/{club_team}/rosters/{season}/players', [RosterController::class, 'store']);
+Route::delete('/club-teams/{club_team}/rosters/{season}/players/{player}', [RosterController::class, 'destroy']);
