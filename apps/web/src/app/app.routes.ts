@@ -5,6 +5,8 @@ import { CategoryList } from './features/categories/category-list/category-list'
 import { CategoryForm } from './features/categories/category-form/category-form';
 import { PlayerList } from './features/players/player-list/player-list';
 import { PlayerForm } from './features/players/player-form/player-form';
+import { CoachList } from './features/coaches/coach-list/coach-list';
+import { CoachForm } from './features/coaches/coach-form/coach-form';
 import { RefereeList } from './features/referee/referee-list/referee-list';
 import { RefereeForm } from './features/referee/referee-form/referee-form';
 import { ClubTeamList } from './features/club-teams/club-team-list/club-team-list';
@@ -37,6 +39,9 @@ export const routes: Routes = [
       { path: 'igraci', component: PlayerList },
       { path: 'igraci/novi', component: PlayerForm },
       { path: 'igraci/:id/uredi', component: PlayerForm },
+      { path: 'treneri', component: CoachList },
+      { path: 'treneri/novi', component: CoachForm },
+      { path: 'treneri/:id/uredi', component: CoachForm },
       { path: 'suci', component: RefereeList },
       { path: 'suci/novi', component: RefereeForm },
       { path: 'suci/:id/uredi', component: RefereeForm },
