@@ -5,10 +5,11 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Database\QueryException;
 use App\Models\KorisnikUlaz;
+use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
-    //GET /referees
+    //GET /users
     public function index()
     {
         $korisnici = KorisnikUlaz::all();
@@ -26,7 +27,7 @@ class UserController extends Controller
         ]);
     }
 
-    //POST /referees
+    //POST /users
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -41,7 +42,7 @@ class UserController extends Controller
             'uloga'    => $data['role'],
             'id_savez' => 1, // TODO: zamijeniti s $request->user()->id_savez kad bude prijava
             'active'=>$data['active'],
-            'lozinka_hash'=>$data['password'],
+            'lozinka_hash'=>Hash::make($data['password']),
         ]);
 
         return response()->json([
@@ -54,7 +55,7 @@ class UserController extends Controller
         ], 201);
     }
 
-    //GET /referee/{referee}
+    //GET /user/{user}
     public function show(string $id)
     {
         $korisnik = KorisnikUlaz::find($id);
@@ -68,16 +69,74 @@ class UserController extends Controller
 
         return response()->json([
             'data' => [
-                'id' => $sudac->id,
-                'username' => $sudac->korisnicko_ime,
-                'role' => $sudac->uloga,
-                'active' => $sudac->aktivan,
+                'id' => $korisnik->id,
+                'username' => $korisnik->korisnicko_ime,
+                'role' => $korisnik->uloga,
+                'active' => $korisnik->aktivan,
             ],
         ], 200);
     }
 
-    //PUT /referee/{referee}
+    //PUT /user/{user}
     public function update(Request $request, string $id)
+    {
+        $korisnik = KorisnikUlaz::find($id);
+
+        if (!$korisnik) {
+            return response()->json([
+                'message' => 'Traženi zapis ne postoji.',
+                'code' => 'not_found',
+            ], 404);
+        }
+
+        if(!$request['password']){
+            $data = $request->validate([
+                'username' => ['required', 'string', 'max:100'],
+                'role' => ['required', 'string', 'max:100'],
+                'active' => ['required', 'int', 'max:1'],
+            ]);
+
+
+
+            $korisnik->update([
+                'korisnicko_ime' => $data['username'], 
+                'uloga' => $data['role'],
+                'aktivan' => $data['active'],
+            ], );
+        }
+        else{
+            $data = $request->validate([
+                'username' => ['required', 'string', 'max:100'],
+                'role' => ['required', 'string', 'max:100'],
+                'active' => ['required', 'int', 'max:1'],
+                'password'=>['required', 'string', 'max:255'],
+            ]);
+
+
+
+            $korisnik->update([
+                'korisnicko_ime' => $data['username'], 
+                'uloga' => $data['role'],
+                'aktivan' => $data['active'],
+                'lozinka_hash'=>Hash::make($data['password'])
+            ], );
+        }
+        
+
+        
+       
+        return response()->json([
+            'data' => [
+                'id'   => $korisnik->id,
+                'username' => $korisnik->korisnicko_ime,
+                'role' => $korisnik->uloga,
+                'active' => $korisnik->aktivan,
+            ],
+        ], 200);
+    }
+
+    //PUT /users/{user}
+    public function updateBl(Request $request, string $id)
     {
         $korisnik = KorisnikUlaz::find($id);
 
@@ -92,14 +151,12 @@ class UserController extends Controller
             'username' => ['required', 'string', 'max:100'],
             'role' => ['required', 'string', 'max:100'],
             'active' => ['required', 'int', 'max:1'],
-            'password' => ['required', 'string', 'max:255'],
         ]);
 
         $korisnik->update([
             'korisnicko_ime' => $data['username'], 
             'uloga' => $data['role'],
-            'aktivan' => $data['active'],
-            'lozinka_ahsh' => $data['password'],
+            'aktivan' => $data['active']
             ], );
        
         return response()->json([
@@ -112,7 +169,7 @@ class UserController extends Controller
         ], 200);
     }
 
-    //DELETE /referee/{referee}
+    //DELETE /user/{user}
     public function destroy(string $id)
     {
         $korisnik = KorisnikUlaz::find($id);

@@ -15,10 +15,10 @@ export class UserForm {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
     
-  id: number | null = null;          // null = nova dvorana
+  id: number | null = null;   
   username = signal('');
   role = signal('');
-  active = signal(1);
+  active = signal(true);
   password = signal('');
   error = signal('');
     
@@ -31,7 +31,7 @@ export class UserForm {
               const p = res.data;
               this.username.set(p.username);
               this.role.set(p.role);
-              this.active.set(p.active);
+              this.active.set(!!p.active);
             },
             error: () => this.error.set('Korisnik nije pronađen.'),
           });
@@ -41,12 +41,21 @@ export class UserForm {
       save() {
         //console.log(this.active());
         this.error.set('');
-        const input = {
+        const input: {
+          username: string;
+          role: string | null;
+          active: number;
+          password?: string;
+        } = {
           username: this.username(),
           role: this.role(),
-          active:this.active(),
-          password:this.password(),
+          active: this.active() ? 1 : 0,
         };
+
+        // lozinku šalji samo ako je upisana (pri uređivanju prazno = bez promjene)
+        if (this.password()) {
+          input.password = this.password();
+        }
     
         const request = this.id === null
           ? this.userService.create(input)

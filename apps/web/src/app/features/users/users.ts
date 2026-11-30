@@ -12,9 +12,9 @@ export interface User {
 
 export interface UserInput {
   username: string;
-  role: string;
+  role: string | null;
   active: number;
-  password: string;
+  password?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -35,6 +35,10 @@ export class Users {
 
   update(id: number, input: UserInput): Observable<{ data: User }> {
     return this.http.put<{ data: User }>(`/api/user/${id}`, input);
+  }
+
+  updateBl(id: number, input: UserInput): Observable<{ data: User }> {
+    return this.http.put<{ data: User }>(`/api/users/${id}`, input);
   }
 
   delete(id: number): Observable<void> {

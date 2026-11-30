@@ -13,21 +13,20 @@
   <label class="field">
     <span>Uloga</span>
     <select [(ngModel)]="role">
-        <option [ngValue]="null" selected="true">-- odaberi ulogu --</option>
-        <option value="Sadmin">SuperAdmin</option>
-        <option value="adminS">AdminSaveza</option>
-        <option value="zapis">Zapisničar</option>
+        <option value="SuperAdmin">SuperAdmin</option>
+        <option value="AdminSaveza">AdminSaveza</option>
+        <option value="Zapisnicar">Zapisničar</option>
     </select>
   </label>
 
-  <label class="checkbox" >
-    <input type="checkbox" [(ngModel)]="active" checked/>
-           Aktivan
+  <label class="checkbox">
+    <input type="checkbox" [(ngModel)]="active" />
+    Aktivan
   </label>
 
-  <label class="field" [(ngModel)]="password">
+  <label class="field">
     <span>Lozinka</span>
-    <input [(ngModel)]="password" />
+    <input [(ngModel)]="password" [placeholder]="id !== null ? 'Ostavi prazno za nepromijenjenu lozinku' : ''"/>
   </label>
 
   <div class="actions">
