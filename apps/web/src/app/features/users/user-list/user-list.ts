@@ -20,7 +20,7 @@ export class UserList {
   }
     
   remove(user: User) {
-    if (!confirm(`Obrisati dvoranu ${user.username}, sa ulogom ${user.role}?`)) return;
+    if (!confirm(`Obrisati korisnika ${user.username}, sa ulogom ${user.role}?`)) return;
     this.error.set('');
     this.userService.delete(user.id).subscribe({
       next: () => this.users.update(list => list.filter(r => r.id !== user.id)),

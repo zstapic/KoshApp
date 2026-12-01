@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
+    
     //GET /users
     public function index()
     {
@@ -30,29 +31,47 @@ class UserController extends Controller
     //POST /users
     public function store(Request $request)
     {
+        $uloge=array("SuperAdmin","AdminSaveza","Zapisnicar");
         $data = $request->validate([
-            'username' => ['required', 'string', 'max:100'],
-            'role' => ['required', 'string', 'max:100'],
-            'active' => ['required', 'int', 'max:1'],
-            'password' => ['required', 'string', 'max:255']
-        ]);
+                'username' => ['required', 'string', 'max:100'],
+                'role' => ['required', 'string', 'max:100'],
+                'active' => ['required', 'int', 'max:1'],
+                'password' => ['required', 'string', 'max:255']
+            ]);
 
-        $korisnik = KorisnikUlaz::create([
-            'korisnicko_ime'    => $data['username'],
-            'uloga'    => $data['role'],
-            'id_savez' => 1, // TODO: zamijeniti s $request->user()->id_savez kad bude prijava
-            'active'=>$data['active'],
-            'lozinka_hash'=>Hash::make($data['password']),
-        ]);
+        if(KorisnikUlaz::where('korisnicko_ime', $data['username'])->exists()){
+            return response()->json([
+                'message' => 'Korisnik sa tim korisničkim imenom već postoji.',
+                'code' => 'not_found',
+            ], 409);
+        }
 
-        return response()->json([
-            'data' => [
-                'id' => $korisnik->id, 
-                'username' => $korisnik->korisnicko_ime,
-                'role' => $korisnik->uloga,
-                'active' => $korisnik->aktivan
-            ],
-        ], 201);
+        if(!in_array($data['role'],$uloge)){
+            return response()->json([
+                'message' => 'Ta uloga ne postoji.',
+                'code' => 'not_found',
+            ], 409);
+        }
+
+        else{
+            $korisnik = KorisnikUlaz::create([
+                'korisnicko_ime'    => $data['username'],
+                'uloga'    => $data['role'],
+                'id_savez' => 1, // TODO: zamijeniti s $request->user()->id_savez kad bude prijava
+                'aktivan'=>$data['active'],
+                'lozinka_hash'=>Hash::make($data['password']),
+            ]);
+
+            return response()->json([
+                'data' => [
+                    'id' => $korisnik->id, 
+                    'username' => $korisnik->korisnicko_ime,
+                    'role' => $korisnik->uloga,
+                    'active' => $korisnik->aktivan
+                ],
+            ], 201);
+        }
+        
     }
 
     //GET /user/{user}
@@ -80,6 +99,7 @@ class UserController extends Controller
     //PUT /user/{user}
     public function update(Request $request, string $id)
     {
+        $uloge=array("SuperAdmin","AdminSaveza","Zapisnicar");
         $korisnik = KorisnikUlaz::find($id);
 
         if (!$korisnik) {
@@ -89,21 +109,52 @@ class UserController extends Controller
             ], 404);
         }
 
+    
         if(!$request['password']){
             $data = $request->validate([
+                'id'=>['requred','int','max:99999'],
                 'username' => ['required', 'string', 'max:100'],
                 'role' => ['required', 'string', 'max:100'],
                 'active' => ['required', 'int', 'max:1'],
             ]);
 
+            if(!in_array($data['role'],$uloge)){
+                return response()->json([
+                    'message' => 'Ta uloga ne postoji.',
+                    'code' => 'not_found',
+                ], 409);
+            }
 
+            $provjera=KorisnikUlaz::where('korisnicko_ime', $data['username']);
+            
+            if($provjera->exists()){
+                $dt=$provjera->first();
+                if($dt['id']==$id){
+                    
+                    $korisnik->update([
+                        'korisnicko_ime' => $data['username'], 
+                        'uloga' => $data['role'],
+                        'aktivan' => $data['active'],
+                    ], );
+                }
+                else{
+                    return response()->json([
+                        'message' => 'Korisnik sa tim korisničkim imenom već postoji.',
+                        'code' => 'not_found',
+                    ], 409);
+                }
+            }
+            else{
 
-            $korisnik->update([
-                'korisnicko_ime' => $data['username'], 
-                'uloga' => $data['role'],
-                'aktivan' => $data['active'],
-            ], );
+                $korisnik->update([
+                    'korisnicko_ime' => $data['username'], 
+                    'uloga' => $data['role'],
+                    'aktivan' => $data['active'],
+                ], );
+            }
+            
         }
+
         else{
             $data = $request->validate([
                 'username' => ['required', 'string', 'max:100'],
@@ -112,53 +163,36 @@ class UserController extends Controller
                 'password'=>['required', 'string', 'max:255'],
             ]);
 
+            if(!in_array($data['role'],$uloge)){
+                return response()->json([
+                    'message' => 'Ta uloga ne postoji.',
+                    'code' => 'not_found',
+                ], 409);
+            }
 
+            $provjera=KorisnikUlaz::where('korisnicko_ime', $data['username']);
 
-            $korisnik->update([
-                'korisnicko_ime' => $data['username'], 
-                'uloga' => $data['role'],
-                'aktivan' => $data['active'],
-                'lozinka_hash'=>Hash::make($data['password'])
-            ], );
-        }
-        
+            if($provjera->exists()){
+                $dt=$provjera->first();
+                if($dt['id']==$id){
+                    $korisnik->update([
+                        'korisnicko_ime' => $data['username'], 
+                        'uloga' => $data['role'],
+                        'aktivan' => $data['active'],
+                        'lozinka_hash'=>Hash::make($data['password'])
+                    ], );
+                }
+                else{
+                    return response()->json([
+                        'message' => 'Korisnik sa tim korisničkim imenom već postoji.',
+                        'code' => 'not_found',
+                    ], 409);
+                }
+            }
 
-        
-       
-        return response()->json([
-            'data' => [
-                'id'   => $korisnik->id,
-                'username' => $korisnik->korisnicko_ime,
-                'role' => $korisnik->uloga,
-                'active' => $korisnik->aktivan,
-            ],
-        ], 200);
-    }
-
-    //PUT /users/{user}
-    public function updateBl(Request $request, string $id)
-    {
-        $korisnik = KorisnikUlaz::find($id);
-
-        if (!$korisnik) {
-            return response()->json([
-                'message' => 'Traženi zapis ne postoji.',
-                'code' => 'not_found',
-            ], 404);
+            
         }
 
-        $data = $request->validate([
-            'username' => ['required', 'string', 'max:100'],
-            'role' => ['required', 'string', 'max:100'],
-            'active' => ['required', 'int', 'max:1'],
-        ]);
-
-        $korisnik->update([
-            'korisnicko_ime' => $data['username'], 
-            'uloga' => $data['role'],
-            'aktivan' => $data['active']
-            ], );
-       
         return response()->json([
             'data' => [
                 'id'   => $korisnik->id,

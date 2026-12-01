@@ -76,5 +76,4 @@ Route::get('/users', [UserController::class, 'index']);
 Route::post('/users', [UserController::class, 'store']);
 Route::get('/user/{user}', [UserController::class, 'show']);
 Route::put('/user/{user}', [UserController::class, 'update']);
-Route::put('/users/{user}', [UserController::class, 'updateBl']);
 Route::delete('/user/{user}', [UserController::class, 'destroy']);
