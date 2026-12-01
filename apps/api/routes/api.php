@@ -58,9 +58,9 @@ Route::delete('/referees/{referee}', [RefereeController::class, 'destroy']);
 
 Route::get('/halls', [HallController::class, 'index']);
 Route::post('/halls', [HallController::class, 'store']);
-Route::get('/hall/{hall}', [HallController::class, 'show']);
-Route::put('/hall/{hall}', [HallController::class, 'update']);
-Route::delete('/hall/{hall}', [HallController::class, 'destroy']);
+Route::get('/halls/{hall}', [HallController::class, 'show']);
+Route::put('/halls/{hall}', [HallController::class, 'update']);
+Route::delete('/halls/{hall}', [HallController::class, 'destroy']);
 
 Route::get('/club-teams', [ClubTeamController::class, 'index']);
 Route::post('/club-teams', [ClubTeamController::class, 'store']);
@@ -74,6 +74,6 @@ Route::delete('/club-teams/{club_team}/rosters/{season}/players/{player}', [Rost
 
 Route::get('/users', [UserController::class, 'index']);
 Route::post('/users', [UserController::class, 'store']);
-Route::get('/user/{user}', [UserController::class, 'show']);
-Route::put('/user/{user}', [UserController::class, 'update']);
-Route::delete('/user/{user}', [UserController::class, 'destroy']);
+Route::get('/users/{user}', [UserController::class, 'show']);
+Route::put('/users/{user}', [UserController::class, 'update']);
+Route::delete('/users/{user}', [UserController::class, 'destroy']);

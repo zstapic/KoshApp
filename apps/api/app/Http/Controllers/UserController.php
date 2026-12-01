@@ -112,7 +112,6 @@ class UserController extends Controller
     
         if(!$request['password']){
             $data = $request->validate([
-                'id'=>['requred','int','max:99999'],
                 'username' => ['required', 'string', 'max:100'],
                 'role' => ['required', 'string', 'max:100'],
                 'active' => ['required', 'int', 'max:1'],
@@ -188,6 +187,15 @@ class UserController extends Controller
                         'code' => 'not_found',
                     ], 409);
                 }
+            }
+
+            else{
+                $korisnik->update([
+                    'korisnicko_ime' => $data['username'], 
+                    'uloga' => $data['role'],
+                    'aktivan' => $data['active'],
+                    'lozinka_hash'=>Hash::make($data['password'])
+                ], );
             }
 
             

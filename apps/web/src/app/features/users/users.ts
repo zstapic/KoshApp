@@ -26,7 +26,7 @@ export class Users {
   }
 
   getOne(id: number): Observable<{ data: User }> {
-    return this.http.get<{ data: User }>(`/api/user/${id}`);
+    return this.http.get<{ data: User }>(`/api/users/${id}`);
   }
 
   create(input: UserInput): Observable<{ data: User }> {
@@ -34,14 +34,10 @@ export class Users {
   }
 
   update(id: number, input: UserInput): Observable<{ data: User }> {
-    return this.http.put<{ data: User }>(`/api/user/${id}`, input);
-  }
-
-  updateBl(id: number, input: UserInput): Observable<{ data: User }> {
     return this.http.put<{ data: User }>(`/api/users/${id}`, input);
   }
 
   delete(id: number): Observable<void> {
-    return this.http.delete<void>(`/api/user/${id}`);
+    return this.http.delete<void>(`/api/users/${id}`);
   }
 }
