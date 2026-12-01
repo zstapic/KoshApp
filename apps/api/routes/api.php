@@ -11,6 +11,7 @@ use App\Http\Controllers\ClubTeamController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\HallController;
 use App\Http\Controllers\RosterController;
+use App\Http\Controllers\UserController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -64,9 +65,9 @@ Route::delete('/referees/{referee}', [RefereeController::class, 'destroy']);
 
 Route::get('/halls', [HallController::class, 'index']);
 Route::post('/halls', [HallController::class, 'store']);
-Route::get('/hall/{hall}', [HallController::class, 'show']);
-Route::put('/hall/{hall}', [HallController::class, 'update']);
-Route::delete('/hall/{hall}', [HallController::class, 'destroy']);
+Route::get('/halls/{hall}', [HallController::class, 'show']);
+Route::put('/halls/{hall}', [HallController::class, 'update']);
+Route::delete('/halls/{hall}', [HallController::class, 'destroy']);
 
 Route::get('/club-teams', [ClubTeamController::class, 'index']);
 Route::post('/club-teams', [ClubTeamController::class, 'store']);
@@ -77,3 +78,9 @@ Route::delete('/club-teams/{club_team}', [ClubTeamController::class, 'destroy'])
 Route::get('/club-teams/{club_team}/rosters/{season}/players', [RosterController::class, 'index']);
 Route::post('/club-teams/{club_team}/rosters/{season}/players', [RosterController::class, 'store']);
 Route::delete('/club-teams/{club_team}/rosters/{season}/players/{player}', [RosterController::class, 'destroy']);
+
+Route::get('/users', [UserController::class, 'index']);
+Route::post('/users', [UserController::class, 'store']);
+Route::get('/users/{user}', [UserController::class, 'show']);
+Route::put('/users/{user}', [UserController::class, 'update']);
+Route::delete('/users/{user}', [UserController::class, 'destroy']);

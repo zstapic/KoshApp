@@ -14,4 +14,5 @@ class Korisnik extends Authenticatable
     protected $hidden = [
         'lozinka_hash',
     ];
+    
 }
