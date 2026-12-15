@@ -15,7 +15,7 @@ class LoginController extends Controller
             'username' => ['required', 'string', 'max:100'],
             'password' => ['required', 'string', 'max:255'],
             'device_name' => ['required', 'string', 'max:100'],
-            'client' => ['required', 'in:web'],
+            'client' => ['required', 'in:web,tablet'],
         ]);
 
         $user = Korisnik::where('korisnicko_ime', $data['username'])->first();
@@ -34,7 +34,7 @@ class LoginController extends Controller
             ], 401);
         }
 
-        $allowedRoles = ['AdminSaveza', 'SuperAdmin'];
+        $allowedRoles = $data['client'] === 'tablet' ? ['Zapisnicar'] : ['AdminSaveza', 'SuperAdmin'];
         if (! in_array($user->uloga, $allowedRoles, true)) {
             return response()->json([
                 'message' => 'Ova uloga se ne može prijaviti na ovaj klijent.',
