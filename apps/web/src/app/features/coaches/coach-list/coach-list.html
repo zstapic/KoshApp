@@ -1,0 +1,42 @@
+<div class="card">
+  <div class="header">
+    <h2>Treneri</h2>
+    <a class="btn btn-primary" routerLink="/treneri/novi">+ Novi trener</a>
+  </div>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Ime</th>
+        <th>Prezime</th>
+        <th>Licenca</th>
+        <th>Klub</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of coaches(); track c.id) {
+        <tr>
+          <td class="name">{{ c.first_name }}</td>
+          <td class="name">{{ c.last_name }}</td>
+          <td>{{ c.license_number }}</td>
+          <td>{{ c.club.name }}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-secondary" [routerLink]="['/treneri', c.id, 'uredi']">Uredi</a>
+              <button class="btn btn-danger" (click)="remove(c)">Obriši</button>
+            </div>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td class="empty" colspan="5">Još nema trenera.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

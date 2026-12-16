@@ -1,0 +1,38 @@
+<div class="card">
+  <div class="header">
+    <h2>Dvorane</h2>
+    <a class="btn btn-primary" routerLink="/dvorane/novi">+ Nova dvorana</a>
+  </div>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Naziv</th>
+        <th>Mjesto</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (h of halls(); track h.id) {
+        <tr>
+          <td class="name">{{ h.name }}</td>
+          <td class="name">{{ h.location }}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-secondary" [routerLink]="['/dvorane', h.id, 'uredi']">Uredi</a>
+              <button class="btn btn-danger" (click)="remove(h)">Obriši</button>
+            </div>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td class="empty" colspan="2">Još nema dvorana.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

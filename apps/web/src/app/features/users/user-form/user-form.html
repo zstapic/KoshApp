@@ -1,0 +1,36 @@
+<div class="card">
+  <h2>{{ id === null ? 'Novi korisnik' : 'Uredi korisnika' }}</h2>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <label class="field">
+    <span>Korisničko ime</span>
+    <input [(ngModel)]="username" />
+  </label>
+
+  <label class="field">
+    <span>Uloga</span>
+    <select [(ngModel)]="role">
+        <option value="SuperAdmin">SuperAdmin</option>
+        <option value="AdminSaveza">AdminSaveza</option>
+        <option value="Zapisnicar">Zapisničar</option>
+    </select>
+  </label>
+
+  <label class="checkbox">
+    <input type="checkbox" [(ngModel)]="active" />
+    Aktivan
+  </label>
+
+  <label class="field">
+    <span>Lozinka</span>
+    <input type="password" [(ngModel)]="password" [placeholder]="id !== null ? 'Ostavi prazno za nepromijenjenu lozinku' : ''"/>
+  </label>
+
+  <div class="actions">
+    <a class="btn btn-secondary" routerLink="/korisnici">Odustani</a>
+    <button class="btn btn-primary" (click)="save()">Spremi</button>
+  </div>
+</div>

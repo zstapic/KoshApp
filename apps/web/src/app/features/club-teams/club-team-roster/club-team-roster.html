@@ -1,0 +1,60 @@
+<div class="card">
+  <div class="header">
+    <div>
+      <a class="back" routerLink="/selekcije">← Natrag na selekcije</a>
+      @if (clubTeam(); as team) {
+        <h2>Kadar: {{ team.name }}</h2>
+        <p class="meta">Klub: {{ team.club.name }} | Kategorija: {{ team.category.name }}</p>
+      }
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <div class="section">
+    <h3>Dodaj igrača</h3>
+    <div class="add-row">
+      <select [ngModel]="selectedPlayerId()" (ngModelChange)="selectedPlayerId.set($event)">
+        <option [ngValue]="null">-- odaberi igrača --</option>
+        @for (player of available(); track player.id) {
+          <option [ngValue]="player.id">{{ player.last_name }} {{ player.first_name }} ({{ player.date_of_birth }})</option>
+        }
+      </select>
+      <button class="btn btn-primary" (click)="add()" [disabled]="selectedPlayerId() === null">Dodaj</button>
+    </div>
+  </div>
+
+  <h3 class="section-title">Igrači u kadru</h3>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Prezime</th>
+        <th>Ime</th>
+        <th>Datum rođenja</th>
+        <th>Licenca</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (player of roster(); track player.id) {
+        <tr>
+          <td class="name">{{ player.last_name }}</td>
+          <td>{{ player.first_name }}</td>
+          <td>{{ player.date_of_birth }}</td>
+          <td>{{ player.license_number }}</td>
+          <td>
+            <div class="row-actions">
+              <button class="btn btn-danger" (click)="remove(player)">Ukloni</button>
+            </div>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td class="empty" colspan="5">Kadar je prazan.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
