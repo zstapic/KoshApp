@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Aktivnost;
+use App\Models\Utakmica;
+use Illuminate\Support\Facades\DB;
+
+// Iz neponištenih događaja izvodi stanje utakmice (rezultat, faulovi, timeouti, igrači na terenu).
+class MatchStateService
+{
+    private const POINTS = ['Kos_1' => 1, 'Kos_2' => 2, 'Kos_3' => 3];
+    private const PLAYER_FOULS = ['Osobna_P' => 'P', 'Tehnicka_T' => 'T', 'Nesportska_U' => 'U', 'Diskvalifikacijska_D' => 'D'];
+    private const COACH_FOULS = ['Tehnicka_C' => 'C', 'Tehnicka_B' => 'B', 'Diskvalifikacijska_D' => 'D'];
+    private const STATUS = ['Zakazana' => 'scheduled', 'U_tijeku' => 'in_progress', 'Zavrsena' => 'finished', 'Predana' => 'submitted'];
+
+    public function build(Utakmica $m): array
+    {
+        $teams = ['home' => (int) $m->id_selekcija_domacin, 'away' => (int) $m->id_selekcija_gost];
+
+        $events = Aktivnost::where('id_utakmica', $m->id)
+            ->where('ponisten', false)
+            ->orderBy('redni_broj')
+            ->get();
+
+        $lineup = DB::table('utakmica_sastav as s')
+            ->join('igrac as i', 'i.id', '=', 's.id_igrac')
+            ->where('s.id_utakmica', $m->id)
+            ->select('s.id_igrac', 's.id_selekcija', 's.broj_dresa', 's.kapetan', 's.u_prvoj_petorci', 'i.ime', 'i.prezime')
+            ->get();
+
+        $coaches = DB::table('utakmica_trener as t')
+            ->join('trener as r', 'r.id', '=', 't.id_trener')
+            ->where('t.id_utakmica', $m->id)
+            ->select('t.id_trener', 't.id_selekcija', 't.uloga', 'r.ime', 'r.prezime')
+            ->get();
+
+        $names = DB::table('selekcija')->whereIn('id', array_values($teams))->pluck('naziv', 'id');
+
+        $playerTeam = $lineup->pluck('id_selekcija', 'id_igrac');
+        $coachTeam = $coaches->pluck('id_selekcija', 'id_trener');
+
+        $last = $events->last();
+        $quarter = $last ? (int) $last->cetvrtina : 1;
+        $quarterOpen = ! ($last && $last->tip === 'Zavrsi_cetvrtinu');
+
+        // koja strana (home/away) pripada događaju
+        $sideOf = function ($e) use ($teams, $playerTeam, $coachTeam) {
+            $team = $e->id_selekcija ?? ($e->id_igrac ? ($playerTeam[$e->id_igrac] ?? null) : ($e->id_trener ? ($coachTeam[$e->id_trener] ?? null) : null));
+            $team = $team !== null ? (int) $team : null;
+
+            return $team === $teams['home'] ? 'home' : ($team === $teams['away'] ? 'away' : null);
+        };
+
+        $score = ['home' => 0, 'away' => 0];
+        $byQuarter = [];
+        $running = [];
+        $points = [];   // bodovi po igraču
+        $fouls = [];    // faulovi po igraču
+        $coachFouls = [];
+        $onCourt = [];
+        $timeouts = ['home' => [], 'away' => []];
+        $hcc = ['home' => [], 'away' => []];
+        $teamFouls = ['home' => 0, 'away' => 0];
+
+        foreach ($lineup as $p) {
+            $onCourt[$p->id_igrac] = (bool) $p->u_prvoj_petorci;
+        }
+
+        foreach ($events as $e) {
+            $side = $sideOf($e);
+            $q = (int) $e->cetvrtina;
+            $byQuarter[$q] ??= ['home' => 0, 'away' => 0];
+
+            if (isset(self::POINTS[$e->tip]) && $side) {
+                $pts = self::POINTS[$e->tip];
+                $score[$side] += $pts;
+                $byQuarter[$q][$side] += $pts;
+                $points[$e->id_igrac] = ($points[$e->id_igrac] ?? 0) + $pts;
+                $running[] = [
+                    'event_id' => $e->id, 'sequence' => (int) $e->redni_broj, 'team' => $side,
+                    'player_id' => $e->id_igrac ? (int) $e->id_igrac : null,
+                    'jersey_number' => $e->id_igrac ? (int) ($lineup->firstWhere('id_igrac', $e->id_igrac)->broj_dresa ?? 0) : null,
+                    'points' => $pts, 'home_score' => $score['home'], 'away_score' => $score['away'], 'quarter' => $q,
+                ];
+            } elseif ($e->id_igrac && isset(self::PLAYER_FOULS[$e->tip])) {
+                $fouls[$e->id_igrac][] = ['event_id' => $e->id, 'type' => self::PLAYER_FOULS[$e->tip], 'quarter' => $q];
+                if ($side && $q === $quarter) {
+                    $teamFouls[$side]++;
+                }
+            } elseif ($e->id_trener && isset(self::COACH_FOULS[$e->tip])) {
+                $coachFouls[$e->id_trener][] = ['event_id' => $e->id, 'type' => self::COACH_FOULS[$e->tip], 'quarter' => $q];
+            } elseif ($e->tip === 'Zamjena') {
+                if ($e->id_igrac_izlazi) {
+                    $onCourt[$e->id_igrac_izlazi] = false;
+                }
+                if ($e->id_igrac) {
+                    $onCourt[$e->id_igrac] = true;
+                }
+            } elseif ($e->tip === 'Timeout' && $side) {
+                $timeouts[$side][] = [
+                    'event_id' => $e->id, 'number' => count($timeouts[$side]) + 1,
+                    'quarter' => $q, 'minute' => $e->minuta !== null ? (int) $e->minuta : null,
+                ];
+            } elseif ($e->tip === 'HCC' && $side) {
+                $hcc[$side][] = ['event_id' => $e->id, 'quarter' => $q, 'minute' => $e->minuta !== null ? (int) $e->minuta : null];
+            }
+        }
+
+        $teamState = function (string $side) use ($teams, $names, $score, $teamFouls, $timeouts, $hcc, $lineup, $coaches, $points, $fouls, $coachFouls, $onCourt, $quarter) {
+            $id = $teams[$side];
+
+            return [
+                'club_team' => ['id' => $id, 'name' => $names[$id] ?? ''],
+                'score' => $score[$side],
+                'team_fouls_current_quarter' => $teamFouls[$side],
+                'in_bonus' => $teamFouls[$side] >= 4, // TODO: potvrditi pravilo bonusa
+                'timeouts' => $timeouts[$side],
+                'timeouts_remaining' => $this->timeoutsRemaining($timeouts[$side], $quarter),
+                'hcc' => $hcc[$side],
+                'players' => $lineup->where('id_selekcija', $id)->map(function ($p) use ($points, $fouls, $onCourt) {
+                    $f = $fouls[$p->id_igrac] ?? [];
+                    $disqualified = count($f) >= 5 || in_array('D', array_column($f, 'type'), true);
+
+                    return [
+                        'player_id' => (int) $p->id_igrac, 'jersey_number' => (int) $p->broj_dresa,
+                        'first_name' => $p->ime, 'last_name' => $p->prezime, 'is_captain' => (bool) $p->kapetan,
+                        'points' => $points[$p->id_igrac] ?? 0, 'fouls' => $f, 'foul_count' => count($f),
+                        'on_court' => ($onCourt[$p->id_igrac] ?? false) && ! $disqualified,
+                        'is_disqualified' => $disqualified,
+                    ];
+                })->sortBy('jersey_number')->values()->all(),
+                'coaches' => $coaches->where('id_selekcija', $id)->map(function ($c) use ($coachFouls) {
+                    $f = $coachFouls[$c->id_trener] ?? [];
+                    $types = array_count_values(array_column($f, 'type'));
+                    $disqualified = ($types['D'] ?? 0) > 0 || ($types['C'] ?? 0) >= 2 || count($f) >= 3; // TODO: potvrditi pravilo
+
+                    return [
+                        'coach_id' => (int) $c->id_trener, 'first_name' => $c->ime, 'last_name' => $c->prezime,
+                        'role' => $c->uloga === 'Glavni' ? 'head' : 'assistant',
+                        'fouls' => $f, 'is_disqualified' => $disqualified,
+                    ];
+                })->values()->all(),
+            ];
+        };
+
+        ksort($byQuarter);
+        $finished = in_array($m->status, ['Zavrsena', 'Predana'], true);
+
+        return [
+            'match_id' => (int) $m->id,
+            'status' => self::STATUS[$m->status] ?? 'scheduled',
+            'current_quarter' => $quarter,
+            'is_overtime' => $quarter > 4,
+            'quarter_open' => $quarterOpen,
+            'can_finish' => ! $quarterOpen && $quarter >= 4 && $score['home'] !== $score['away'],
+            'score' => $score,
+            'score_by_quarter' => array_map(
+                fn ($q, $s) => ['quarter' => $q, 'home' => $s['home'], 'away' => $s['away']],
+                array_keys($byQuarter), array_values($byQuarter)
+            ),
+            'winner' => $finished && $score['home'] !== $score['away'] ? ($score['home'] > $score['away'] ? 'home' : 'away') : null,
+            'home' => $teamState('home'),
+            'away' => $teamState('away'),
+            'running_score' => $running,
+            'last_sequence' => $last ? (int) $last->redni_broj : 0,
+        ];
+    }
+
+    // Preostali timeouti u trenutnom razdoblju: 2 u prvoj polovici, 3 u drugoj, 1 po produžetku.
+    // TODO: potvrditi pravilo s naručiteljem.
+    private function timeoutsRemaining(array $timeouts, int $quarter): int
+    {
+        [$allowed, $from, $to] = match (true) {
+            $quarter <= 2 => [2, 1, 2],
+            $quarter <= 4 => [3, 3, 4],
+            default => [1, $quarter, $quarter],
+        };
+        $used = count(array_filter($timeouts, fn ($t) => $t['quarter'] >= $from && $t['quarter'] <= $to));
+
+        return max($allowed - $used, 0);
+    }
+}
