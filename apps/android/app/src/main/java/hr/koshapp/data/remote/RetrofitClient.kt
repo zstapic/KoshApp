@@ -23,4 +23,8 @@ object RetrofitClient {
     val healthApi: HealthApiService by lazy {
         retrofit.create(HealthApiService::class.java)
     }
+
+    val authApi: AuthApiService by lazy {
+        retrofit.create(AuthApiService::class.java)
+    }
 }

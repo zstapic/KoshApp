@@ -13,4 +13,13 @@
     <string name="error_http">Greška poslužitelja (kod %1$d).</string>
     <string name="error_invalid_response">Poslužitelj je vratio neispravan odgovor.</string>
     <string name="error_unknown">Došlo je do neočekivane pogreške.</string>
+
+    <!-- Prijava -->
+    <string name="login_title">Prijava zapisničara</string>
+    <string name="login_username">Korisničko ime</string>
+    <string name="login_password">Lozinka</string>
+    <string name="login_button">Prijava</string>
+    <string name="login_error_empty">Unesite korisničko ime i lozinku.</string>
+    <string name="login_error_invalid_credentials">Pogrešno korisničko ime ili lozinka.</string>
+    <string name="login_error_role_not_allowed">Ovaj račun se ne može prijaviti na tablet.</string>
 </resources>
