@@ -22,4 +22,7 @@
     <string name="login_error_empty">Unesite korisničko ime i lozinku.</string>
     <string name="login_error_invalid_credentials">Pogrešno korisničko ime ili lozinka.</string>
     <string name="login_error_role_not_allowed">Ovaj račun se ne može prijaviti na tablet.</string>
+
+    <!-- Odjava -->
+    <string name="logout_button">Odjava</string>
 </resources>

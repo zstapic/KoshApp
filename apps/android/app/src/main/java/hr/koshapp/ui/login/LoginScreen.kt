@@ -40,7 +40,10 @@ fun LoginScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.loggedIn) {
-        if (uiState.loggedIn) onLoggedIn()
+        if (uiState.loggedIn) {
+            onLoggedIn()
+            viewModel.onLoggedInHandled()
+        }
     }
 
     LoginContent(

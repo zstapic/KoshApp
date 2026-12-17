@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.gson.JsonParseException
+import hr.koshapp.KoshApplication
 import hr.koshapp.R
 import hr.koshapp.data.remote.RetrofitClient
 import hr.koshapp.data.repository.AuthRepository
@@ -61,9 +62,17 @@ class LoginViewModel(
         else -> R.string.error_unknown
     }
 
+    fun onLoggedInHandled() {
+        _uiState.update { LoginUiState() }
+    }
+
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { LoginViewModel(AuthRepository(RetrofitClient.authApi)) }
+            initializer {
+                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                        as KoshApplication
+                LoginViewModel(AuthRepository(RetrofitClient.authApi, app.tokenStorage))
+            }
         }
     }
 }
