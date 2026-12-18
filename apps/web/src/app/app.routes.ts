@@ -19,6 +19,8 @@ import { AppShell } from './app-shell/app-shell';
 import { authGuard, guestGuard } from './features/auth/auth-guard';
 import { UserList } from './features/users/user-list/user-list';
 import { UserForm } from './features/users/user-form/user-form';
+import { MatchList } from './features/matches/match-list/match-list';
+import { MatchForm } from './features/matches/match-form/match-form';
 
 export const routes: Routes = [
   {
@@ -57,6 +59,9 @@ export const routes: Routes = [
       { path: 'korisnici', component: UserList },
       { path: 'korisnici/novi', component: UserForm },
       { path: 'korisnici/:id/uredi', component: UserForm },
+      { path: 'utakmice', component: MatchList },
+      { path: 'utakmice/novi', component: MatchForm },
+      { path: 'utakmice/:id/uredi', component: MatchForm },
       { path: 'login', component: Login },
     ],
   },
