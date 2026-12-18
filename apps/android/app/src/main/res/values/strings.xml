@@ -47,4 +47,6 @@
     <string name="match_end_quarter">Završi četvrtinu</string>
     <string name="match_head_coach">Trener</string>
     <string name="match_assistant_coach">Pom. tr.</string>
+
+    <string name="match_load_error">Greška pri učitavanju utakmice.</string>
 </resources>

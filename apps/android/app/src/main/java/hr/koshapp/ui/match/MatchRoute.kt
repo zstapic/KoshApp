@@ -1,0 +1,50 @@
+package hr.koshapp.ui.match
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import hr.koshapp.R
+
+@Composable
+fun MatchRoute(
+    matchId: Int,
+    modifier: Modifier = Modifier,
+    viewModel: MatchViewModel = viewModel(
+        key = "match_$matchId",
+        factory = MatchViewModel.factory(matchId)
+    )
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    when (val s = state) {
+        MatchScreenState.Loading -> Column(
+            modifier = modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) { CircularProgressIndicator() }
+
+        MatchScreenState.Error -> Column(
+            modifier = modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(stringResource(R.string.match_load_error), fontSize = 25.sp)
+            Button(onClick = viewModel::load) {
+                Text(stringResource(R.string.pokusaj_ponovo), fontSize = 20.sp)
+            }
+        }
+
+        is MatchScreenState.Success -> MatchContent(state = s.match, modifier = modifier)
+    }
+}

@@ -48,4 +48,8 @@ object RetrofitClient {
     val matchesApi : MatchesApiService by lazy{
         retrofit.create(MatchesApiService::class.java)
     }
+
+    val matchStateApi: MatchStateApiService by lazy {
+        retrofit.create(MatchStateApiService::class.java)
+    }
 }
