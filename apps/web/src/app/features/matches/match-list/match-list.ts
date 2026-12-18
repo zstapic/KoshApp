@@ -4,10 +4,10 @@ import { Matches, Match } from '../matches';
 import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
-  selector: 'app-club-list',
+  selector: 'app-match-list',
   imports: [RouterLink],
-  templateUrl: './club-list.html',
-  styleUrl: './club-list.scss',
+  templateUrl: './match-list.html',
+  styleUrl: './match-list.scss',
 })
 export class MatchList implements OnInit {
   private matchService = inject(Matches);
