@@ -22,6 +22,7 @@ import hr.koshapp.data.remote.RetrofitClient
 import hr.koshapp.data.repository.AuthRepository
 import hr.koshapp.ui.health.HealthScreen
 import hr.koshapp.ui.login.LoginScreen
+import hr.koshapp.ui.matches.MatchesScreen
 import hr.koshapp.ui.theme.KoshAppTheme
 import kotlinx.coroutines.launch
 
@@ -47,7 +48,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 modifier = Modifier.padding(16.dp)
                             ) { Text(stringResource(R.string.logout_button)) }
-                            HealthScreen(modifier = Modifier.weight(1f))
+                            //lambda prima int koji je id kliknute utakmice
+                            MatchesScreen({id_played ->}, {id_upcoming ->})
                         }
                     } else {
                         LoginScreen(
