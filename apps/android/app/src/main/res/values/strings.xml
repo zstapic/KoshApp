@@ -25,4 +25,11 @@
 
     <!-- Odjava -->
     <string name="logout_button">Odjava</string>
+
+    <!-- Popis utakmica -->
+    <string name="nadolazece_utakmice">Nadolazeće utakmice</string>
+    <string name="odigrane_utakmice">Odigrane utakmice</string>
+    <string name="nadolazecih_nema">Nema nadolazećih utakmica.</string>
+    <string name="odigranih_nema">Nema odigranih utakmica.</string>
+    <string name="pokusaj_ponovo">Pokušaj ponovo.</string>
 </resources>
