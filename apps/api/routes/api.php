@@ -13,6 +13,7 @@ use App\Http\Controllers\HallController;
 use App\Http\Controllers\RosterController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\MatchStateController;
+use App\Http\Controllers\MatchController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -85,5 +86,11 @@ Route::post('/users', [UserController::class, 'store']);
 Route::get('/users/{user}', [UserController::class, 'show']);
 Route::put('/users/{user}', [UserController::class, 'update']);
 Route::delete('/users/{user}', [UserController::class, 'destroy']);
+
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/matches/played', [MatchController::class, 'getPlayedMatches']);
+    Route::get('/matches/upcoming', [MatchController::class, 'getUpcomingMatches']);
+});
 
 Route::middleware('auth:sanctum')->get('/matches/{match}/state', [MatchStateController::class, 'show']);
