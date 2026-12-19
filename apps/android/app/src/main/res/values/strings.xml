@@ -49,4 +49,6 @@
     <string name="match_assistant_coach">Pom. tr.</string>
 
     <string name="match_load_error">Greška pri učitavanju utakmice.</string>
+
+    <string name="match_event_error">Radnja nije spremljena. Pokušaj ponovno.</string>
 </resources>

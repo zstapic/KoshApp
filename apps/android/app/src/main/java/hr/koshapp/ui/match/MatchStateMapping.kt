@@ -26,6 +26,7 @@ private fun TeamStateDto.toUi() = TeamUi(
 )
 
 private fun PlayerStateDto.toUi() = PlayerUi(
+    id = playerId,
     number = jerseyNumber,
     name = "${firstName.orEmpty()} ${lastName.orEmpty()}".trim(),
     points = points,

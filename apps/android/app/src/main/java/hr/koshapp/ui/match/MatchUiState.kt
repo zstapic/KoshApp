@@ -26,7 +26,8 @@ data class PlayerUi(
     val points: Int,
     val fouls: Int,
     val onCourt: Boolean,
-    val disqualified: Boolean = false
+    val disqualified: Boolean = false,
+    val id: Int = 0
 )
 
 data class CoachUi(

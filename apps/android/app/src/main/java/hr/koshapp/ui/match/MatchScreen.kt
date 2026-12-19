@@ -1,9 +1,13 @@
 package hr.koshapp.ui.match
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -65,6 +71,9 @@ private val InterFamily = FontFamily(
         variationSettings = FontVariation.Settings(FontWeight.Bold, FontStyle.Normal))
 )
 
+// Boja obruba odabranog igrača
+private val SelectedColor = Color(0xFFFFC107)
+
 // Pozicije igrača na terenu (udio širine, udio visine)
 private val homeSlots = listOf(
     0.254f to 0.22f, 0.392f to 0.348f, 0.174f to 0.503f, 0.392f to 0.635f, 0.254f to 0.80f
@@ -77,38 +86,162 @@ private val awaySlots = listOf(
 fun MatchContent(
     state: MatchUiState,
     modifier: Modifier = Modifier,
-    palette: MatchPalette = LightPalette
+    palette: MatchPalette = LightPalette,
+    selectedPlayer: SelectedPlayer? = null,
+    sending: Boolean = false,
+    onPlayerClick: (TeamSide, Int) -> Unit = { _, _ -> },
+    onScore: (Int) -> Unit = {},
+    onDismissPlayer: () -> Unit = {},
+    errorText: String? = null
 ) {
     val quarterLabel = if (state.isOvertime) "OT" else "Q${state.quarter}"
+
+    // igrač za kojeg je otvoren popup (null ako popup nije otvoren)
+    val popupPlayer = selectedPlayer?.let { sel ->
+        val home = sel.side == TeamSide.Home
+        val team = if (home) state.homeTeam else state.awayTeam
+        team.players.firstOrNull { it.id == sel.playerId }
+            ?.let { it to (if (home) palette.home else palette.away) }
+    }
     CompositionLocalProvider(LocalMatchPalette provides palette) {
+        Box(modifier.fillMaxSize()) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = palette.background,
+                contentColor = palette.text
+            ) {
+                ProvideTextStyle(TextStyle(fontFamily = InterFamily)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.68f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CourtWithPlayers(
+                                state = state,
+                                selectedPlayer = selectedPlayer,
+                                onPlayerClick = onPlayerClick,
+                                modifier = Modifier.weight(1f).fillMaxWidth()
+                            )
+                            BenchRow(state, quarterLabel)
+                        }
+                        SidePanel(
+                            state = state,
+                            quarterLabel = quarterLabel,
+                            modifier = Modifier
+                                .weight(0.32f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            }
+
+            popupPlayer?.let { (player, color) ->
+                PlayerActionDialog(
+                    player = player,
+                    color = color,
+                    sending = sending,
+                    errorText = errorText,
+                    onScore = onScore,
+                    onDismiss = onDismissPlayer
+                )
+            }
+        }
+    }
+}
+
+// ---------- Popup za igrača na terenu ----------
+
+@Composable
+private fun PlayerActionDialog(
+    player: PlayerUi,
+    color: Color,
+    sending: Boolean,
+    errorText: String?,
+    onScore: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalMatchPalette.current
+    // Običan sloj preko ekrana (ne sistemski Dialog), pa nema animacije otvaranja i zatvaranja.
+    BackHandler(onBack = onDismiss)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
         Surface(
-            modifier = modifier.fillMaxSize(),
-            color = palette.background,
-            contentColor = palette.text
+            shape = RoundedCornerShape(8.dp),
+            color = c.panel,
+            contentColor = c.text,
+            // dodir na sam popup ne smije ga zatvoriti
+            modifier = Modifier
+                .width(460.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
         ) {
             ProvideTextStyle(TextStyle(fontFamily = InterFamily)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                Column(
+                    modifier = Modifier.padding(20.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(0.68f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CourtWithPlayers(state, Modifier.weight(1f).fillMaxWidth())
-                        BenchRow(state, quarterLabel)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PlayerCircle(player.number.toString(), color, size = 48.dp)
+                        Text(
+                            text = player.name,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 12.dp)
+                        )
+                        Text(
+                            text = "✕",
+                            fontSize = 28.sp,
+                            modifier = Modifier
+                                .clickable(onClick = onDismiss)
+                                .padding(8.dp)
+                        )
                     }
-                    SidePanel(
-                        state = state,
-                        quarterLabel = quarterLabel,
-                        modifier = Modifier
-                            .weight(0.32f)
-                            .fillMaxHeight()
-                    )
+                    Spacer(Modifier.height(20.dp))
+                    // Ovdje će kasnije doći gumbi za prekršaje (osobna, tehnička...).
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                    ) {
+                        (1..3).forEach { points ->
+                            GrayButton(
+                                text = "+$points",
+                                onClick = { onScore(points) },
+                                enabled = !sending,
+                                border = BorderStroke(2.dp, c.line),
+                                fontSize = 28.sp,
+                                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
+                    if (errorText != null) {
+                        Text(
+                            text = errorText,
+                            color = Color(0xFFD32F2F),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -118,7 +251,12 @@ fun MatchContent(
 // ---------- Teren ----------
 
 @Composable
-private fun CourtWithPlayers(state: MatchUiState, modifier: Modifier = Modifier) {
+private fun CourtWithPlayers(
+    state: MatchUiState,
+    selectedPlayer: SelectedPlayer?,
+    onPlayerClick: (TeamSide, Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val c = LocalMatchPalette.current
     BoxWithConstraints(modifier) {
         Image(
@@ -140,6 +278,8 @@ private fun CourtWithPlayers(state: MatchUiState, modifier: Modifier = Modifier)
                 size = playerSize,
                 width = chipWidth,
                 nameHighlight = true,
+                selected = selectedPlayer == SelectedPlayer(TeamSide.Home, p.id),
+                onClick = { onPlayerClick(TeamSide.Home, p.id) },
                 modifier = Modifier.offset(
                     maxWidth * fx - chipWidth / 2,
                     maxHeight * fy - playerSize / 2
@@ -155,6 +295,8 @@ private fun CourtWithPlayers(state: MatchUiState, modifier: Modifier = Modifier)
                 size = playerSize,
                 width = chipWidth,
                 nameHighlight = true,
+                selected = selectedPlayer == SelectedPlayer(TeamSide.Away, p.id),
+                onClick = { onPlayerClick(TeamSide.Away, p.id) },
                 modifier = Modifier.offset(
                     maxWidth * fx - chipWidth / 2,
                     maxHeight * fy - playerSize / 2
@@ -188,11 +330,18 @@ private fun PlayerChip(
     size: Dp,
     width: Dp,
     modifier: Modifier = Modifier,
-    nameHighlight: Boolean = false
+    nameHighlight: Boolean = false,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null
 ) {
     val c = LocalMatchPalette.current
-    Column(modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
-        PlayerCircle(number, color, size = size)
+    Column(
+        modifier
+            .width(width)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        PlayerCircle(number, color, size = size, selected = selected)
         if (name != null) {
             Text(
                 text = name,
@@ -220,14 +369,19 @@ private fun PlayerCircle(
     label: String,
     color: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 60.dp
+    size: Dp = 60.dp,
+    selected: Boolean = false
 ) {
     val c = LocalMatchPalette.current
     Box(
         modifier = modifier
             .size(size)
             .background(color, CircleShape)
-            .border((size.value * c.circleBorderFactor).dp, c.circleBorder, CircleShape),
+            .border(
+                if (selected) 5.dp else (size.value * c.circleBorderFactor).dp,
+                if (selected) SelectedColor else c.circleBorder,
+                CircleShape
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -590,23 +744,31 @@ private fun SlotBox(
     }
 }
 
-// Gumb je za sada samo izgled
+// Gumbi bez zadanog onClick-a su za sada samo izgled
 @Composable
 private fun GrayButton(
     text: String,
     modifier: Modifier = Modifier,
     container: Color? = null,
     fontSize: TextUnit = 16.sp,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+    onClick: () -> Unit = {},
+    enabled: Boolean = true,
+    border: BorderStroke? = null
 ) {
     val c = LocalMatchPalette.current
+    val base = container ?: c.button
     Button(
-        onClick = {},
+        onClick = onClick,
+        enabled = enabled,
         modifier = modifier,
+        border = border,
         shape = RoundedCornerShape(8.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = container ?: c.button,
-            contentColor = c.buttonText
+            containerColor = base,
+            contentColor = c.buttonText,
+            disabledContainerColor = base.copy(alpha = 0.35f),
+            disabledContentColor = c.buttonText.copy(alpha = 0.5f)
         ),
         contentPadding = contentPadding
     ) {
@@ -632,4 +794,3 @@ private fun PreviewLight() {
 private fun PreviewDark() {
     MaterialTheme { MatchContent(previewMatchState, palette = DarkPalette) }
 }
-
