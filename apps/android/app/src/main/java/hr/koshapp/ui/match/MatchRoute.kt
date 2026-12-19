@@ -26,6 +26,10 @@ fun MatchRoute(
     )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val selected by viewModel.selected.collectAsStateWithLifecycle()
+    val sending by viewModel.sending.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    val defaultError = stringResource(R.string.match_event_error)
 
     when (val s = state) {
         MatchScreenState.Loading -> Column(
@@ -45,6 +49,15 @@ fun MatchRoute(
             }
         }
 
-        is MatchScreenState.Success -> MatchContent(state = s.match, modifier = modifier)
+        is MatchScreenState.Success -> MatchContent(
+            state = s.match,
+            modifier = modifier,
+            selectedPlayer = selected,
+            sending = sending,
+            onPlayerClick = viewModel::onPlayerClick,
+            onScore = viewModel::onScore,
+            onDismissPlayer = viewModel::clearSelection,
+            errorText = error?.let { it.text ?: defaultError }
+        )
     }
 }

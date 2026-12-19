@@ -1,11 +1,21 @@
 package hr.koshapp.data.remote
 
+import hr.koshapp.data.model.MatchEventRequest
+import hr.koshapp.data.model.MatchEventResponse
 import hr.koshapp.data.model.MatchStateResponse
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Path
 
 interface MatchStateApiService {
 
     @GET("api/matches/{id}/state")
     suspend fun getMatchState(@Path("id") id: Int): MatchStateResponse
+
+    @POST("api/matches/{id}/events")
+    suspend fun addEvent(
+        @Path("id") id: Int,
+        @Body body: MatchEventRequest
+    ): MatchEventResponse
 }

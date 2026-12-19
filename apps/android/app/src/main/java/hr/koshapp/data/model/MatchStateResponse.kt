@@ -31,6 +31,7 @@ data class TimeoutDto(val quarter: Int, val minute: Int?)
 data class HccDto(val quarter: Int, val minute: Int?)
 
 data class PlayerStateDto(
+    @SerializedName("player_id") val playerId: Int,
     @SerializedName("jersey_number") val jerseyNumber: Int,
     @SerializedName("first_name") val firstName: String?,
     @SerializedName("last_name") val lastName: String?,
