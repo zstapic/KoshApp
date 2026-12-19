@@ -14,6 +14,7 @@ use App\Http\Controllers\RosterController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\MatchStateController;
 use App\Http\Controllers\MatchController;
+use App\Http\Controllers\MatchEventController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -94,3 +95,5 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->get('/matches/{match}/state', [MatchStateController::class, 'show']);
+
+Route::middleware('auth:sanctum')->post('/matches/{match}/events', [MatchEventController::class, 'store']);
