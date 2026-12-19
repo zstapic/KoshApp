@@ -25,6 +25,8 @@ import hr.koshapp.ui.login.LoginScreen
 import hr.koshapp.ui.matches.MatchesScreen
 import hr.koshapp.ui.theme.KoshAppTheme
 import kotlinx.coroutines.launch
+import androidx.activity.compose.BackHandler
+import hr.koshapp.ui.match.MatchRoute
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,21 +37,33 @@ class MainActivity : ComponentActivity() {
         setContent {
             KoshAppTheme {
                 var loggedIn by remember { mutableStateOf(authRepository.isLoggedIn()) }
+                var openMatchId by remember { mutableStateOf<Int?>(null) }
                 val scope = rememberCoroutineScope()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     if (loggedIn) {
-                        Column(modifier = Modifier.padding(innerPadding)) {
-                            Button(
-                                onClick = {
-                                    scope.launch {
-                                        authRepository.logout()
-                                        loggedIn = false
-                                    }
-                                },
-                                modifier = Modifier.padding(16.dp)
-                            ) { Text(stringResource(R.string.logout_button)) }
-                            //lambda prima int koji je id kliknute utakmice
-                            MatchesScreen({id_played ->}, {id_upcoming ->})
+                        val matchId = openMatchId
+                        if (matchId != null) {
+                            BackHandler { openMatchId = null }
+                            MatchRoute(
+                                matchId = matchId,
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        } else {
+                            Column(modifier = Modifier.padding(innerPadding)) {
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            authRepository.logout()
+                                            loggedIn = false
+                                        }
+                                    },
+                                    modifier = Modifier.padding(16.dp)
+                                ) { Text(stringResource(R.string.logout_button)) }
+                                MatchesScreen(
+                                    onPlayedClick = { id -> openMatchId = id },
+                                    onUpcomingClick = { id -> openMatchId = id }
+                                )
+                            }
                         }
                     } else {
                         LoginScreen(

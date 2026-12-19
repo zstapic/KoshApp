@@ -32,4 +32,21 @@
     <string name="nadolazecih_nema">Nema nadolazećih utakmica.</string>
     <string name="odigranih_nema">Nema odigranih utakmica.</string>
     <string name="pokusaj_ponovo">Pokušaj ponovo.</string>
+
+    <!-- Utakmica -->
+    <string name="match_swap_sides">Zamijeni strane\n⇄</string>
+    <string name="match_bench">Klupa %1$s</string>
+    <string name="match_substitution">Zamjena</string>
+    <string name="match_team_fouls_title">Timski prekršaji u %1$s:</string>
+    <string name="match_bonus">BONUS!</string>
+    <string name="match_vs">vs</string>
+    <string name="match_timeouts_title">Time-outs:</string>
+    <string name="match_hcc_title">Head coach\'s challenge:</string>
+    <string name="match_hcc_short">HCC</string>
+    <string name="match_current_quarter">Trenutna četvrtina: %1$s</string>
+    <string name="match_end_quarter">Završi četvrtinu</string>
+    <string name="match_head_coach">Trener</string>
+    <string name="match_assistant_coach">Pom. tr.</string>
+
+    <string name="match_load_error">Greška pri učitavanju utakmice.</string>
 </resources>
