@@ -32,6 +32,10 @@ class MatchViewModel(
     private val _selected = MutableStateFlow<SelectedPlayer?>(null)
     val selected: StateFlow<SelectedPlayer?> = _selected.asStateFlow()
 
+    // ekipa za koju je otvoren popup izbora minute timeouta (null ako popup nije otvoren)
+    private val _timeoutTeam = MutableStateFlow<TeamSide?>(null)
+    val timeoutTeam: StateFlow<TeamSide?> = _timeoutTeam.asStateFlow()
+
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
 
@@ -49,6 +53,7 @@ class MatchViewModel(
     fun load() {
         _uiState.value = MatchScreenState.Loading
         _selected.value = null
+        _timeoutTeam.value = null
         viewModelScope.launch {
             repository.getMatchState(matchId)
                 .onSuccess { _uiState.value = MatchScreenState.Success(it.toUi()) }
@@ -68,37 +73,64 @@ class MatchViewModel(
         _selected.value = null
     }
 
-    // Koš za odabranog igrača. Nove vrste događaja (faul, timeout...) idu istim putem:
-    // samo drugačiji type u zahtjevu.
+    // Dodir na slobodno polje timeouta otvara popup za izbor minute.
+    fun onTimeoutClick(side: TeamSide) {
+        _error.value = null
+        _timeoutTeam.value = side
+    }
+
+    fun clearTimeoutPicker() {
+        _error.value = null
+        _timeoutTeam.value = null
+    }
+
+    // Koš za odabranog igrača.
     fun onScore(points: Int) {
-        val current = _uiState.value as? MatchScreenState.Success ?: return
         val player = _selected.value ?: return
+        send("score_$points", player.side, playerId = player.playerId)
+    }
+
+    // Timeout odabrane ekipe u odabranoj minuti.
+    fun onTimeout(minute: Int) {
+        val side = _timeoutTeam.value ?: return
+        send("timeout", side, minute = minute)
+    }
+
+    // Zajednički put za sve vrste događaja: nova vrsta je samo drugačiji type i polja.
+    private fun send(type: String, side: TeamSide, playerId: Int? = null, minute: Int? = null) {
+        val current = _uiState.value as? MatchScreenState.Success ?: return
         if (_sending.value) return
 
-        val type = "score_$points"
-        val team = if (player.side == TeamSide.Home) "home" else "away"
-        val quarter = current.match.quarter
+        val body = EventBody(
+            type = type,
+            team = if (side == TeamSide.Home) "home" else "away",
+            playerId = playerId,
+            minute = minute,
+            quarter = current.match.quarter
+        )
 
-        val old = pending
-        val event = if (
-            old != null && old.type == type && old.team == team &&
-            old.playerId == player.playerId && old.quarter == quarter
-        ) {
-            old
-        } else {
-            PendingEvent(UUID.randomUUID().toString(), type, team, player.playerId, quarter)
-        }
+        // ponovni pokušaj istog događaja koristi isti id, pa nema duplikata
+        val event = pending?.takeIf { it.body == body }
+            ?: PendingEvent(UUID.randomUUID().toString(), body)
         pending = event
 
         _sending.value = true
         viewModelScope.launch {
             repository.addEvent(
                 matchId,
-                MatchEventRequest(event.id, event.type, event.team, event.playerId, event.quarter)
+                MatchEventRequest(
+                    id = event.id,
+                    type = body.type,
+                    team = body.team,
+                    playerId = body.playerId,
+                    quarter = body.quarter,
+                    minute = body.minute
+                )
             )
                 .onSuccess {
                     pending = null
                     _selected.value = null
+                    _timeoutTeam.value = null
                     _uiState.value = MatchScreenState.Success(it.toUi())
                 }
                 .onFailure { e ->
@@ -118,13 +150,15 @@ class MatchViewModel(
         _error.value = null
     }
 
-    private data class PendingEvent(
-        val id: String,
+    private data class EventBody(
         val type: String,
         val team: String,
-        val playerId: Int,
+        val playerId: Int?,
+        val minute: Int?,
         val quarter: Int
     )
+
+    private data class PendingEvent(val id: String, val body: EventBody)
 
     companion object {
         fun factory(matchId: Int): ViewModelProvider.Factory = viewModelFactory {

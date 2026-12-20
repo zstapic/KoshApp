@@ -29,6 +29,7 @@ fun MatchRoute(
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     val sending by viewModel.sending.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val timeoutTeam by viewModel.timeoutTeam.collectAsStateWithLifecycle()
     val defaultError = stringResource(R.string.match_event_error)
 
     when (val s = state) {
@@ -57,6 +58,10 @@ fun MatchRoute(
             onPlayerClick = viewModel::onPlayerClick,
             onScore = viewModel::onScore,
             onDismissPlayer = viewModel::clearSelection,
+            timeoutTeam = timeoutTeam,
+            onTimeoutClick = viewModel::onTimeoutClick,
+            onTimeout = viewModel::onTimeout,
+            onDismissTimeout = viewModel::clearTimeoutPicker,
             errorText = error?.let { it.text ?: defaultError }
         )
     }

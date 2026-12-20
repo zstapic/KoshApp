@@ -50,5 +50,8 @@
 
     <string name="match_load_error">Greška pri učitavanju utakmice.</string>
 
+    <string name="match_timeout_pick_minute">Odaberite minutu time-outa:</string>
+    <string name="match_timeout_team">Time-out: %1$s</string>
+
     <string name="match_event_error">Radnja nije spremljena. Pokušaj ponovno.</string>
 </resources>
