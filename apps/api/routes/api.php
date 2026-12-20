@@ -15,6 +15,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\MatchStateController;
 use App\Http\Controllers\MatchController;
 use App\Http\Controllers\MatchEventController;
+use App\Http\Controllers\LeagueSeasonController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -83,23 +84,25 @@ Route::post('/club-teams/{club_team}/rosters/{season}/players', [RosterControlle
 Route::delete('/club-teams/{club_team}/rosters/{season}/players/{player}', [RosterController::class, 'destroy']);
 
 Route::get('/users', [UserController::class, 'index']);
-Route::get('/usersS', [UserController::class, 'indexS']);
+Route::get('/usersScorers', [UserController::class, 'indexScorers']);
 Route::post('/users', [UserController::class, 'store']);
-Route::get('/users/{user}', [UserController::class, 'show']);
+Route::get('/users/{user}', [UserController::class, 'show'])->whereNumber('user');
+Route::get('/users/{user}', [UserController::class, 'getByRole']);
 Route::put('/users/{user}', [UserController::class, 'update']);
 Route::delete('/users/{user}', [UserController::class, 'destroy']);
 
 Route::get('/matches', [MatchController::class, 'index']);
 Route::post('/matches', [MatchController::class, 'store']);
-Route::get('/matches/{match}', [MatchController::class, 'show']);
-Route::put('/matches/{match}', [MatchController::class, 'update']);
-Route::delete('/matches/{match}', [MatchController::class, 'destroy']);
-
+Route::get('/matches/{match}', [MatchController::class, 'show'])->whereNumber('match');
+Route::put('/matches/{match}', [MatchController::class, 'update'])->whereNumber('match');
+Route::delete('/matches/{match}', [MatchController::class, 'destroy'])->whereNumber('match');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/matches/played', [MatchController::class, 'getPlayedMatches']);
     Route::get('/matches/upcoming', [MatchController::class, 'getUpcomingMatches']);
 });
+
+Route::get('/leagueSeason', [LeagueSeasonController::class, 'index']);
 
 Route::middleware('auth:sanctum')->get('/matches/{match}/state', [MatchStateController::class, 'show']);
 

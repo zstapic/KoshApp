@@ -28,10 +28,10 @@ class UserController extends Controller
         ]);
     }
 
-    //GET /usersS
-    public function indexS()
+    //GET /users/{users}
+    public function getByRole(string $role)
     {
-        $korisnici = KorisnikUlaz::where('uloga',"Zapisnicar")->get();
+        $korisnici = KorisnikUlaz::where('uloga',$role)->get();
         return response()->json([
             'data' => $korisnici->map(function ($korisnik) {
                 return [
