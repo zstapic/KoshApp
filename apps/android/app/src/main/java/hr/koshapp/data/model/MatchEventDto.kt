@@ -6,9 +6,10 @@ import com.google.gson.annotations.SerializedName
 data class MatchEventRequest(
     val id: String,                                   // UUID koji generira klijent
     val type: String,                                 // npr. "score_2"
-    val team: String,                                 // "home" ili "away"
-    @SerializedName("player_id") val playerId: Int,
-    val quarter: Int
+    val team: String?,                                // "home" ili "away"
+    @SerializedName("player_id") val playerId: Int?,  // null za događaje bez igrača (timeout)
+    val quarter: Int,
+    val minute: Int? = null                           // minuta igre u četvrtini (timeout)
 )
 
 data class MatchEventResponse(val state: MatchStateDto)

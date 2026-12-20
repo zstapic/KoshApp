@@ -92,6 +92,10 @@ fun MatchContent(
     onPlayerClick: (TeamSide, Int) -> Unit = { _, _ -> },
     onScore: (Int) -> Unit = {},
     onDismissPlayer: () -> Unit = {},
+    timeoutTeam: TeamSide? = null,
+    onTimeoutClick: (TeamSide) -> Unit = {},
+    onTimeout: (Int) -> Unit = {},
+    onDismissTimeout: () -> Unit = {},
     errorText: String? = null
 ) {
     val quarterLabel = if (state.isOvertime) "OT" else "Q${state.quarter}"
@@ -134,6 +138,7 @@ fun MatchContent(
                         SidePanel(
                             state = state,
                             quarterLabel = quarterLabel,
+                            onTimeoutClick = onTimeoutClick,
                             modifier = Modifier
                                 .weight(0.32f)
                                 .fillMaxHeight()
@@ -150,6 +155,18 @@ fun MatchContent(
                     errorText = errorText,
                     onScore = onScore,
                     onDismiss = onDismissPlayer
+                )
+            }
+
+            timeoutTeam?.let { side ->
+                TimeoutMinuteDialog(
+                    teamName = (if (side == TeamSide.Home) state.homeTeam else state.awayTeam).name,
+                    color = if (side == TeamSide.Home) palette.home else palette.away,
+                    maxMinute = if (state.isOvertime || state.quarter > 4) 5 else 10,
+                    sending = sending,
+                    errorText = errorText,
+                    onPick = onTimeout,
+                    onDismiss = onDismissTimeout
                 )
             }
         }
@@ -230,6 +247,98 @@ private fun PlayerActionDialog(
                                 border = BorderStroke(2.dp, c.line),
                                 fontSize = 28.sp,
                                 contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
+                    if (errorText != null) {
+                        Text(
+                            text = errorText,
+                            color = Color(0xFFD32F2F),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- Popup za izbor minute timeouta ----------
+
+@Composable
+private fun TimeoutMinuteDialog(
+    teamName: String,
+    color: Color,
+    maxMinute: Int,
+    sending: Boolean,
+    errorText: String?,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalMatchPalette.current
+    BackHandler(onBack = onDismiss)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = c.panel,
+            contentColor = c.text,
+            modifier = Modifier
+                .width(640.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+        ) {
+            ProvideTextStyle(TextStyle(fontFamily = InterFamily)) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.match_timeout_team, teamName),
+                            color = color,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "✕",
+                            fontSize = 28.sp,
+                            modifier = Modifier
+                                .clickable(onClick = onDismiss)
+                                .padding(8.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.match_timeout_pick_minute),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                    ) {
+                        (1..maxMinute).forEach { minute ->
+                            GrayButton(
+                                text = minute.toString(),
+                                onClick = { onPick(minute) },
+                                enabled = !sending,
+                                border = BorderStroke(2.dp, c.line),
+                                fontSize = 24.sp,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                             )
                         }
                     }
@@ -535,10 +644,21 @@ private fun BenchPanel(
 // ---------- Desna strana ----------
 
 @Composable
-private fun SidePanel(state: MatchUiState, quarterLabel: String, modifier: Modifier = Modifier) {
+private fun SidePanel(
+    state: MatchUiState,
+    quarterLabel: String,
+    onTimeoutClick: (TeamSide) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val c = LocalMatchPalette.current
     val home = state.homeTeam
     val away = state.awayTeam
+    // red timeouta (H1, H2 ili OT) u koji se trenutno upisuje
+    val currentHalf = when {
+        state.isOvertime || state.quarter > 4 -> "OT"
+        state.quarter <= 2 -> "H1"
+        else -> "H2"
+    }
 
     Column(
         modifier = modifier,
@@ -582,14 +702,14 @@ private fun SidePanel(state: MatchUiState, quarterLabel: String, modifier: Modif
             )
             TwoSides(
                 left = {
-                    TimeoutLine("H1", 2, home.timeoutsUsedFirstHalf)
-                    TimeoutLine("H2", 3, home.timeoutsUsedSecondHalf)
-                    TimeoutLine("OT", 3, home.timeoutsUsedOvertime)
+                    TimeoutLine("H1", 2, home.timeoutsUsedFirstHalf, currentHalf) { onTimeoutClick(TeamSide.Home) }
+                    TimeoutLine("H2", 3, home.timeoutsUsedSecondHalf, currentHalf) { onTimeoutClick(TeamSide.Home) }
+                    TimeoutLine("OT", 3, home.timeoutsUsedOvertime, currentHalf) { onTimeoutClick(TeamSide.Home) }
                 },
                 right = {
-                    TimeoutLine("H1", 2, away.timeoutsUsedFirstHalf)
-                    TimeoutLine("H2", 3, away.timeoutsUsedSecondHalf)
-                    TimeoutLine("OT", 3, away.timeoutsUsedOvertime)
+                    TimeoutLine("H1", 2, away.timeoutsUsedFirstHalf, currentHalf) { onTimeoutClick(TeamSide.Away) }
+                    TimeoutLine("H2", 3, away.timeoutsUsedSecondHalf, currentHalf) { onTimeoutClick(TeamSide.Away) }
+                    TimeoutLine("OT", 3, away.timeoutsUsedOvertime, currentHalf) { onTimeoutClick(TeamSide.Away) }
                 }
             )
         }
@@ -681,13 +801,22 @@ private fun TwoSides(
     }
 }
 
+// Slobodno polje u redu trenutnog poluvremena je gumb za novi timeout.
 @Composable
-private fun TimeoutLine(label: String, slots: Int, used: Int) {
+private fun TimeoutLine(
+    label: String,
+    slots: Int,
+    used: Int,
+    currentHalf: String,
+    onFreeSlotClick: () -> Unit
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.width(38.dp))
         repeat(slots) { i ->
+            val free = i >= used
             SlotBox(
-                text = if (i < used) "✕" else "⊕",
+                text = if (free) "⊕" else "✕",
+                modifier = if (free && label == currentHalf) Modifier.clickable(onClick = onFreeSlotClick) else Modifier,
                 width = 36.dp,
                 height = 36.dp,
                 fontSize = 20.sp
