@@ -21,6 +21,7 @@ class MatchEventService
         'score_1' => ['tip' => 'Kos_1', 'group' => 'player'],
         'score_2' => ['tip' => 'Kos_2', 'group' => 'player'],
         'score_3' => ['tip' => 'Kos_3', 'group' => 'player'],
+        'foul_personal' => ['tip' => 'Osobna_P', 'group' => 'player'],
         'timeout' => ['tip' => 'Timeout', 'group' => 'timeout'],
     ];
 
