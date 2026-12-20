@@ -1,6 +1,6 @@
 <div class="card">
   <div class="header">
-    <h2>Dvorane</h2>
+    <h2>Utakmice</h2>
     <a class="btn btn-primary" routerLink="/utakmice/novi">+ Nova utakmica</a>
   </div>
 
@@ -42,14 +42,14 @@
           <td class="name">{{ m.match_number }}</td>
           <td class="name">{{ m.round }}</td>
           <td class="name">{{ m.id_league }}</td>
-          <td class="name">{{ m.id_host }}</td>
-          <td class="name">{{ m.id_guest }}</td>
+          <td class="name">{{ teamNames().get(m.id_host) }}</td>
+          <td class="name">{{ teamNames().get(m.id_guest) }}</td>
           <td class="name">{{ m.date }}</td>
-          <td class="name">{{ m.id_hall }}</td>
-          <td class="name">{{ m.id_referee }}</td>
-          <td class="name">{{ m.id_umpire1 }}</td>
-          <td class="name">{{ m.id_umpire2 }}</td>
-          <td class="name">{{ m.id_scribber }}</td>
+          <td class="name">{{ hallNames().get(m.id_hall) }}</td>
+          <td class="name">{{ refereeNames().get(m.id_referee) }}</td>
+          <td class="name">{{ refereeName(m.id_umpire1) }}</td>
+          <td class="name">{{ refereeName(m.id_umpire2) }}</td>
+          <td class="name">{{ userNames().get(m.id_scribber) }}</td>
           <td class="name">{{ m.extra_scribber }}</td>
           <td class="name">{{ m.time_keeper }}</td>
           <td class="name">{{ m.operater_24s }}</td>
@@ -70,7 +70,7 @@
         </tr>
       } @empty {
         <tr>
-          <td class="empty" colspan="22">Još nema utakmica.</td>
+          <td class="empty" colspan="23">Još nema utakmica.</td>
         </tr>
       }
     </tbody>

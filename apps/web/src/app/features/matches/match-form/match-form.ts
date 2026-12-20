@@ -7,6 +7,7 @@ import { User, Users } from '../../users/users';
 import { Referees, Referee } from '../../referee/referees';
 import { ClubTeams, ClubTeam } from '../../club-teams/club-teams';
 import { Hall, Halls } from '../../halls/halls';
+import { LeagueSeasons, LeagueSeason } from '../league_sesons';
 
 
 
@@ -17,6 +18,7 @@ import { Hall, Halls } from '../../halls/halls';
   templateUrl: './match-form.html',
 })
 export class MatchForm implements OnInit{
+  private leagueSeasonService=inject(LeagueSeasons);
   private matchService = inject(Matches);
   private scriberService = inject(Users);
   private refereeService = inject(Referees);
@@ -28,30 +30,33 @@ export class MatchForm implements OnInit{
   id: number | null = null;          // null = novi igrač
   round= signal<number>(1);
   number= signal<number>(1);
+  leagueId = signal<number>(0);
+  leagues = signal<LeagueSeason[]>([]);
   date= signal('');
   extraScribber= signal(' ');
   timeKeeper= signal(' ');
   operater24s= signal(' ');
-  scribberId = signal<number>(3);
+  scribberId = signal<number>(0);
   scribbers = signal<User[]>([]);
-  refereeId = signal<number >(1);
+  refereeId = signal<number>(0);
   refereeId1 = signal<number | null>(null);
   refereeId2 = signal<number | null>(null);
   referees = signal<Referee[]>([]);
-  clubTeamDId = signal<number >(1);
-  clubTeamGId = signal<number >(2);
+  clubTeamDId = signal<number>(0);
+  clubTeamGId = signal<number>(0);
   clubTeams = signal<ClubTeam[]>([]);
-  hallId = signal<number>(1);
+  hallId = signal<number>(0);
   halls = signal<Hall[]>([]);
   
   error = signal('');
   minRoundError=signal('');
 
   ngOnInit() {
-    this.scriberService.getAllScribes().subscribe(res => this.scribbers.set(res.data));
+    this.scriberService.getAllByRole("Zapisnicar").subscribe(res => this.scribbers.set(res.data));
     this.refereeService.getAll().subscribe(res => this.referees.set(res.data));
     this.clubTeamsService.getAll().subscribe(res => this.clubTeams.set(res.data));
     this.hallService.getAll().subscribe(res => this.halls.set(res.data));
+    this.leagueSeasonService.getAll().subscribe(res => this.leagues.set(res.data));
 
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
@@ -83,6 +88,7 @@ export class MatchForm implements OnInit{
     const input = {
       match_number:this.number(),
       round: this.round(),
+      id_league:this.leagueId(),
       id_host: this.clubTeamDId(),
       id_guest: this.clubTeamGId(),
       date: this.date(),

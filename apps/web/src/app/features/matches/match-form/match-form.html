@@ -16,6 +16,15 @@
     </label>
 
     <label class="field">
+        <span>Izdanje lige</span>
+        <select [(ngModel)]="leagueId">
+        @for (league of leagues(); track league.id) {
+            <option [ngValue]="league.id">{{ league.id }}</option>
+        }
+        </select>
+    </label>
+
+    <label class="field">
         <span>Selekcija domaćina</span>
         <select [(ngModel)]="clubTeamDId">
         @for (clubTeam of clubTeams(); track clubTeam.id) {
