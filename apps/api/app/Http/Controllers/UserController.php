@@ -28,6 +28,23 @@ class UserController extends Controller
         ]);
     }
 
+    //GET /usersS
+    public function indexS()
+    {
+        $korisnici = KorisnikUlaz::where('uloga',"Zapisnicar")->get();
+        return response()->json([
+            'data' => $korisnici->map(function ($korisnik) {
+                return [
+                    'id' => $korisnik->id,
+                    'username' => $korisnik->korisnicko_ime,
+                    'role' => $korisnik->uloga,
+                    'active' => $korisnik->aktivan
+                ];
+            }),
+            'meta' => ['page' => 1, 'per_page' => 25, 'total' => count($korisnici), 'last_page' => 1],
+        ]);
+    }
+
     //POST /users
     public function store(Request $request)
     {

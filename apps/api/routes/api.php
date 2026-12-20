@@ -83,10 +83,17 @@ Route::post('/club-teams/{club_team}/rosters/{season}/players', [RosterControlle
 Route::delete('/club-teams/{club_team}/rosters/{season}/players/{player}', [RosterController::class, 'destroy']);
 
 Route::get('/users', [UserController::class, 'index']);
+Route::get('/usersS', [UserController::class, 'indexS']);
 Route::post('/users', [UserController::class, 'store']);
 Route::get('/users/{user}', [UserController::class, 'show']);
 Route::put('/users/{user}', [UserController::class, 'update']);
 Route::delete('/users/{user}', [UserController::class, 'destroy']);
+
+Route::get('/matches', [MatchController::class, 'index']);
+Route::post('/matches', [MatchController::class, 'store']);
+Route::get('/matches/{match}', [MatchController::class, 'show']);
+Route::put('/matches/{match}', [MatchController::class, 'update']);
+Route::delete('/matches/{match}', [MatchController::class, 'destroy']);
 
 
 Route::middleware('auth:sanctum')->group(function () {
