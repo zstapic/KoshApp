@@ -10,34 +10,55 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-// Novi tip događaja: dodati redak u TYPES i, ako treba, posebnu provjeru u checkRules().
+// Novi tip događaja: dodati redak u TYPES. Ako koristi postojeću skupinu (npr. 'player'),
+// to je sve. Za novu skupinu vidi docs/dodavanje-novih-dogadaja.md.
 class MatchEventService
 {
-    // tip u API-ju => tip u bazi
+    // tip u API-ju => ['tip' => tip u bazi, 'group' => skupina koja određuje polja i provjere]
+    //   player  = događaj igrača na terenu: team + player_id (koš, faul igrača)
+    //   timeout = timeout ekipe: team + minute (1-10)
     private const TYPES = [
-        'score_1' => 'Kos_1',
-        'score_2' => 'Kos_2',
-        'score_3' => 'Kos_3',
+        'score_1' => ['tip' => 'Kos_1', 'group' => 'player'],
+        'score_2' => ['tip' => 'Kos_2', 'group' => 'player'],
+        'score_3' => ['tip' => 'Kos_3', 'group' => 'player'],
+        'timeout' => ['tip' => 'Timeout', 'group' => 'timeout'],
     ];
 
     public function __construct(private MatchStateService $stateService)
     {
     }
 
-    // Pravila validacije zahtjeva
-    public function rules(): array
+    // Pravila validacije zahtjeva (oblik podataka, prema OpenAPI specu EventInput).
+    // Ovise o tipu događaja: tip određuje koja su polja obavezna, a koja zabranjena.
+    public function rules(?string $type = null): array
     {
-        return [
-            'id'            => ['required', 'uuid'],
-            'type'          => ['required', Rule::in(array_keys(self::TYPES))],
-            'team'          => ['required', Rule::in(['home', 'away'])],
-            'player_id'     => ['required', 'integer'],
-            'quarter'       => ['required', 'integer', 'min:1'],
-            // za koš nisu dopuštena
-            'player_out_id' => ['prohibited'],
-            'coach_id'      => ['prohibited'],
-            'minute'        => ['prohibited'],
+        $base = [
+            'id'      => ['required', 'uuid'],
+            'type'    => ['required', Rule::in(array_keys(self::TYPES))],
+            'quarter' => ['required', 'integer', 'min:1'],
         ];
+
+        $team = ['required', Rule::in(['home', 'away'])];
+        $no = ['prohibited'];
+
+        return $base + match (self::TYPES[$type]['group'] ?? null) {
+            'player' => [
+                'team'          => $team,
+                'player_id'     => ['required', 'integer'],
+                'player_out_id' => $no,
+                'coach_id'      => $no,
+                'minute'        => $no,
+            ],
+            'timeout' => [
+                'team'          => $team,
+                'minute'        => ['required', 'integer', 'between:1,10'],
+                'player_id'     => $no,
+                'player_out_id' => $no,
+                'coach_id'      => $no,
+            ],
+            // nepoznat tip: pravilo 'type' gore ga već odbija
+            default => ['team' => $team],
+        };
     }
 
     public function record(Utakmica $utakmica, array $data, ?int $tokenId): JsonResponse
@@ -45,7 +66,9 @@ class MatchEventService
         return DB::transaction(function () use ($utakmica, $data, $tokenId) {
             // zaključavanje retka utakmice da se redni brojevi događaja ne preklope
             $m = Utakmica::lockForUpdate()->find($utakmica->id);
-            $teamId = (int) ($data['team'] === 'home' ? $m->id_selekcija_domacin : $m->id_selekcija_gost);
+            $teamId = isset($data['team'])
+                ? (int) ($data['team'] === 'home' ? $m->id_selekcija_domacin : $m->id_selekcija_gost)
+                : null;
 
             // idempotentnost: isti id s istim sadržajem vraća postojeći događaj
             $existing = Aktivnost::find($data['id']);
@@ -63,16 +86,18 @@ class MatchEventService
 
             $event = new Aktivnost();
             $event->forceFill([
-                'id'           => $data['id'],
-                'redni_broj'   => (int) Aktivnost::where('id_utakmica', $m->id)->max('redni_broj') + 1,
-                'id_utakmica'  => $m->id,
-                'tip'          => self::TYPES[$data['type']],
-                'id_igrac'     => $data['player_id'],
-                'id_selekcija' => $teamId,
-                'cetvrtina'    => $data['quarter'],
-                'minuta'       => null,
-                'kreirano'     => now(),
-                'ponisten'     => false,
+                'id'              => $data['id'],
+                'redni_broj'      => (int) Aktivnost::where('id_utakmica', $m->id)->max('redni_broj') + 1,
+                'id_utakmica'     => $m->id,
+                'tip'             => self::TYPES[$data['type']]['tip'],
+                'id_igrac'        => $data['player_id'] ?? null,
+                'id_trener'       => $data['coach_id'] ?? null,
+                'id_igrac_izlazi' => $data['player_out_id'] ?? null,
+                'id_selekcija'    => $teamId,
+                'cetvrtina'       => $data['quarter'],
+                'minuta'          => $data['minute'] ?? null,
+                'kreirano'        => now(),
+                'ponisten'        => false,
             ])->save();
 
             return $this->respond($event, $m, 201);
@@ -103,6 +128,16 @@ class MatchEventService
             ]);
         }
 
+        // provjere specifične za skupinu događaja
+        return match (self::TYPES[$data['type']]['group']) {
+            'player'  => $this->checkPlayer($state, $data),
+            'timeout' => $this->checkTimeout($state, $data),
+        };
+    }
+
+    // Skupina 'player': igrač je u sastavu ekipe, nije isključen i na terenu je.
+    private function checkPlayer(array $state, array $data): ?JsonResponse
+    {
         $player = collect($state[$data['team']]['players'])->firstWhere('player_id', (int) $data['player_id']);
         if (! $player) {
             throw ValidationException::withMessages([
@@ -121,13 +156,52 @@ class MatchEventService
         return null;
     }
 
-    private function isSame(Aktivnost $e, Utakmica $m, array $data, int $teamId): bool
+    // Skupina timeout: 2 u prvom poluvremenu, 3 u drugom (najviše 2 od njih
+    // u zadnje 2:00 četvrte četvrtine, tj. u 9. i 10. minuti), 1 po produžetku.
+    private function checkTimeout(array $state, array $data): ?JsonResponse
+    {
+        $team = $state[$data['team']];
+
+        // produžetak traje 5 minuta
+        if ((int) $data['quarter'] >= 5 && (int) $data['minute'] > 5) {
+            throw ValidationException::withMessages([
+                'minute' => ['Produžetak traje 5 minuta, minuta mora biti između 1 i 5.'],
+            ]);
+        }
+
+        if ($team['timeouts_remaining'] <= 0) {
+            return $this->error('Ekipa je iskoristila sve timeoute.', 'timeout_limit_reached', 409);
+        }
+
+        // zadnje 2:00 četvrte četvrtine: najviše 2 timeouta (3. se ne smije potrošiti tek na kraju)
+        if ((int) $data['quarter'] === 4 && (int) $data['minute'] >= 9) {
+            $late = count(array_filter(
+                $team['timeouts'],
+                fn ($t) => $t['quarter'] === 4 && $t['minute'] !== null && $t['minute'] >= 9
+            ));
+            if ($late >= 2) {
+                return $this->error('Ekipa je iskoristila oba timeouta dopuštena u zadnje 2 minute.', 'timeout_limit_reached', 409);
+            }
+        }
+
+        return null;
+    }
+
+    private function isSame(Aktivnost $e, Utakmica $m, array $data, ?int $teamId): bool
     {
         return (int) $e->id_utakmica === (int) $m->id
-            && $e->tip === self::TYPES[$data['type']]
-            && (int) $e->id_igrac === (int) $data['player_id']
-            && (int) $e->id_selekcija === $teamId
+            && $e->tip === self::TYPES[$data['type']]['tip']
+            && $this->sameId($e->id_igrac, $data['player_id'] ?? null)
+            && $this->sameId($e->id_trener, $data['coach_id'] ?? null)
+            && $this->sameId($e->id_igrac_izlazi, $data['player_out_id'] ?? null)
+            && $this->sameId($e->id_selekcija, $teamId)
+            && $this->sameId($e->minuta, $data['minute'] ?? null)
             && (int) $e->cetvrtina === (int) $data['quarter'];
+    }
+
+    private function sameId(mixed $a, mixed $b): bool
+    {
+        return ($a === null ? null : (int) $a) === ($b === null ? null : (int) $b);
     }
 
     // Odgovor: događaj + novo izvedeno stanje (EventCreatedResponse)
@@ -144,8 +218,8 @@ class MatchEventService
         return [
             'id'            => $e->id,
             'sequence'      => (int) $e->redni_broj,
-            'type'          => array_search($e->tip, self::TYPES, true) ?: $e->tip,
-            'team'          => (int) $e->id_selekcija === (int) $m->id_selekcija_domacin ? 'home' : 'away',
+            'type'          => $this->apiType($e->tip),
+            'team'          => $e->id_selekcija === null ? null : ((int) $e->id_selekcija === (int) $m->id_selekcija_domacin ? 'home' : 'away'),
             'player_id'     => $e->id_igrac !== null ? (int) $e->id_igrac : null,
             'player_out_id' => $e->id_igrac_izlazi !== null ? (int) $e->id_igrac_izlazi : null,
             'coach_id'      => $e->id_trener !== null ? (int) $e->id_trener : null,
@@ -154,6 +228,18 @@ class MatchEventService
             'is_undone'     => (bool) $e->ponisten,
             'created_at'    => Carbon::parse($e->kreirano)->utc()->format('Y-m-d\TH:i:s\Z'),
         ];
+    }
+
+    // tip u bazi (Kos_2) => tip u API-ju (score_2)
+    private function apiType(string $tip): string
+    {
+        foreach (self::TYPES as $api => $def) {
+            if ($def['tip'] === $tip) {
+                return $api;
+            }
+        }
+
+        return $tip;
     }
 
     private function error(string $message, string $code, int $status): JsonResponse

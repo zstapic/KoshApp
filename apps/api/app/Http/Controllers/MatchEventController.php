@@ -24,7 +24,7 @@ class MatchEventController extends Controller
             return response()->json(['message' => 'Nemate pristup ovoj utakmici.', 'code' => 'forbidden'], 403);
         }
 
-        $data = $request->validate($service->rules());
+        $data = $request->validate($service->rules($request->input('type')));
 
         $token = $user->currentAccessToken();
         $tokenId = $token instanceof PersonalAccessToken ? (int) $token->id : null;
