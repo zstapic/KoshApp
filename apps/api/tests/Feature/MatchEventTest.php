@@ -234,9 +234,15 @@ class MatchEventTest extends TestCase
 
     public function test_validacija_obaveznih_polja(): void
     {
+        // bez tipa se ne zna koja su polja obavezna
         $this->postJson($this->url(), [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['id', 'type', 'team', 'player_id', 'quarter']);
+            ->assertJsonValidationErrors(['id', 'type', 'team', 'quarter']);
+
+        // s tipom koša obavezan je i player_id
+        $this->postJson($this->url(), ['type' => 'score_2'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id', 'team', 'player_id', 'quarter']);
     }
 
     public function test_validacija_vrijednosti_i_suvisnih_polja(): void
