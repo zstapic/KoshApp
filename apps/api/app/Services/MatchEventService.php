@@ -15,11 +15,13 @@ use Illuminate\Validation\ValidationException;
 class MatchEventService
 {
     // tip u API-ju => ['tip' => tip u bazi, 'group' => skupina koja određuje polja i provjere]
-    //   player = događaj igrača na terenu: team + player_id (koš, faul igrača)
+    //   player  = događaj igrača na terenu: team + player_id (koš, faul igrača)
+    //   timeout = timeout ekipe: team + minute (1-10)
     private const TYPES = [
         'score_1' => ['tip' => 'Kos_1', 'group' => 'player'],
         'score_2' => ['tip' => 'Kos_2', 'group' => 'player'],
         'score_3' => ['tip' => 'Kos_3', 'group' => 'player'],
+        'timeout' => ['tip' => 'Timeout', 'group' => 'timeout'],
     ];
 
     public function __construct(private MatchStateService $stateService)
@@ -46,6 +48,13 @@ class MatchEventService
                 'player_out_id' => $no,
                 'coach_id'      => $no,
                 'minute'        => $no,
+            ],
+            'timeout' => [
+                'team'          => $team,
+                'minute'        => ['required', 'integer', 'between:1,10'],
+                'player_id'     => $no,
+                'player_out_id' => $no,
+                'coach_id'      => $no,
             ],
             // nepoznat tip: pravilo 'type' gore ga već odbija
             default => ['team' => $team],
@@ -121,7 +130,8 @@ class MatchEventService
 
         // provjere specifične za skupinu događaja
         return match (self::TYPES[$data['type']]['group']) {
-            'player' => $this->checkPlayer($state, $data),
+            'player'  => $this->checkPlayer($state, $data),
+            'timeout' => $this->checkTimeout($state, $data),
         };
     }
 
@@ -141,6 +151,37 @@ class MatchEventService
 
         if (! $player['on_court']) {
             return $this->error('Igrač broj ' . $player['jersey_number'] . ' nije na terenu.', 'player_not_on_court', 409);
+        }
+
+        return null;
+    }
+
+    // Skupina timeout: 2 u prvom poluvremenu, 3 u drugom (najviše 2 od njih
+    // u zadnje 2:00 četvrte četvrtine, tj. u 9. i 10. minuti), 1 po produžetku.
+    private function checkTimeout(array $state, array $data): ?JsonResponse
+    {
+        $team = $state[$data['team']];
+
+        // produžetak traje 5 minuta
+        if ((int) $data['quarter'] >= 5 && (int) $data['minute'] > 5) {
+            throw ValidationException::withMessages([
+                'minute' => ['Produžetak traje 5 minuta, minuta mora biti između 1 i 5.'],
+            ]);
+        }
+
+        if ($team['timeouts_remaining'] <= 0) {
+            return $this->error('Ekipa je iskoristila sve timeoute.', 'timeout_limit_reached', 409);
+        }
+
+        // zadnje 2:00 četvrte četvrtine: najviše 2 timeouta (3. se ne smije potrošiti tek na kraju)
+        if ((int) $data['quarter'] === 4 && (int) $data['minute'] >= 9) {
+            $late = count(array_filter(
+                $team['timeouts'],
+                fn ($t) => $t['quarter'] === 4 && $t['minute'] !== null && $t['minute'] >= 9
+            ));
+            if ($late >= 2) {
+                return $this->error('Ekipa je iskoristila oba timeouta dopuštena u zadnje 2 minute.', 'timeout_limit_reached', 409);
+            }
         }
 
         return null;

@@ -248,13 +248,192 @@ class MatchEventTest extends TestCase
     public function test_validacija_vrijednosti_i_suvisnih_polja(): void
     {
         $this->postJson($this->url(), $this->body(['id' => 'nije-uuid']))->assertJsonValidationErrors('id');
-        $this->postJson($this->url(), $this->body(['type' => 'foul_personal']))->assertJsonValidationErrors('type');
+        $this->postJson($this->url(), $this->body(['type' => 'nepoznat_tip']))->assertJsonValidationErrors('type');
         $this->postJson($this->url(), $this->body(['team' => 'ostali']))->assertJsonValidationErrors('team');
         $this->postJson($this->url(), $this->body(['minute' => 3]))->assertJsonValidationErrors('minute');
         $this->postJson($this->url(), $this->body(['coach_id' => 1]))->assertJsonValidationErrors('coach_id');
         $this->postJson($this->url(), $this->body(['player_out_id' => 1]))->assertJsonValidationErrors('player_out_id');
 
         $this->assertDatabaseCount('aktivnost', 0);
+    }
+
+    // ------------------------------------------------------------ timeout
+
+    private function timeoutBody(array $over = []): array
+    {
+        return array_merge([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => 'timeout',
+            'team' => 'home',
+            'quarter' => 1,
+            'minute' => 7,
+        ], $over);
+    }
+
+    // zapisuje timeout ekipe izravno u bazu (za pripremu testova pravila)
+    private function seedTimeouts(int $team, int $quarter, int $count, int $minute = 3): void
+    {
+        for ($i = 0; $i < $count; $i++) {
+            DB::table('aktivnost')->insert([
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'redni_broj' => (int) DB::table('aktivnost')->where('id_utakmica', $this->match)->max('redni_broj') + 1,
+                'id_utakmica' => $this->match, 'tip' => 'Timeout', 'id_selekcija' => $team,
+                'cetvrtina' => $quarter, 'minuta' => $minute, 'kreirano' => now(), 'ponisten' => false,
+            ]);
+        }
+    }
+
+    // zadnji događaj u četvrtini $quarter, da je ona trenutna
+    private function startQuarter(int $quarter): void
+    {
+        DB::table('aktivnost')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'redni_broj' => (int) DB::table('aktivnost')->where('id_utakmica', $this->match)->max('redni_broj') + 1,
+            'id_utakmica' => $this->match, 'tip' => 'Kos_2', 'id_igrac' => $this->home[0], 'id_selekcija' => $this->homeTeam,
+            'cetvrtina' => $quarter, 'kreirano' => now(), 'ponisten' => false,
+        ]);
+    }
+
+    public function test_zapisuje_timeout_s_minutom(): void
+    {
+        $body = $this->timeoutBody();
+
+        $this->postJson($this->url(), $body)
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'timeout')
+            ->assertJsonPath('data.team', 'home')
+            ->assertJsonPath('data.player_id', null)
+            ->assertJsonPath('data.minute', 7)
+            ->assertJsonPath('state.home.timeouts.0.minute', 7)
+            ->assertJsonPath('state.home.timeouts.0.quarter', 1)
+            ->assertJsonPath('state.home.timeouts_remaining', 1)
+            ->assertJsonPath('state.away.timeouts_remaining', 2);
+
+        $this->assertDatabaseHas('aktivnost', [
+            'id' => $body['id'], 'tip' => 'Timeout', 'id_selekcija' => $this->homeTeam,
+            'id_igrac' => null, 'minuta' => 7, 'cetvrtina' => 1,
+        ]);
+    }
+
+    public function test_ponovljeni_timeout_vraca_postojeci_bez_duplikata(): void
+    {
+        $body = $this->timeoutBody();
+
+        $this->postJson($this->url(), $body)->assertCreated();
+        $this->postJson($this->url(), $body)->assertOk()->assertJsonPath('data.id', $body['id']);
+
+        $this->assertDatabaseCount('aktivnost', 1);
+    }
+
+    public function test_isti_id_s_drugom_minutom_je_konflikt(): void
+    {
+        $body = $this->timeoutBody();
+
+        $this->postJson($this->url(), $body)->assertCreated();
+        $this->postJson($this->url(), array_merge($body, ['minute' => 8]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'event_id_conflict');
+    }
+
+    public function test_timeout_validacija(): void
+    {
+        // minuta je obavezna
+        $this->postJson($this->url(), $this->timeoutBody(['minute' => null]))->assertJsonValidationErrors('minute');
+        $this->postJson($this->url(), array_diff_key($this->timeoutBody(), ['minute' => 1]))->assertJsonValidationErrors('minute');
+        // raspon 1-10
+        $this->postJson($this->url(), $this->timeoutBody(['minute' => 0]))->assertJsonValidationErrors('minute');
+        $this->postJson($this->url(), $this->timeoutBody(['minute' => 11]))->assertJsonValidationErrors('minute');
+        // ekipa je obavezna
+        $this->postJson($this->url(), array_diff_key($this->timeoutBody(), ['team' => 1]))->assertJsonValidationErrors('team');
+        // igrač i trener nisu dopušteni
+        $this->postJson($this->url(), $this->timeoutBody(['player_id' => $this->home[0]]))->assertJsonValidationErrors('player_id');
+        $this->postJson($this->url(), $this->timeoutBody(['coach_id' => 1]))->assertJsonValidationErrors('coach_id');
+
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+
+    public function test_treci_timeout_u_prvom_poluvremenu_je_odbijen(): void
+    {
+        $this->seedTimeouts($this->homeTeam, 1, 1);
+        $this->startQuarter(2);
+        $this->seedTimeouts($this->homeTeam, 2, 1);
+
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 2]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'timeout_limit_reached');
+
+        // druga ekipa još ima svoja dva
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 2, 'team' => 'away']))->assertCreated();
+    }
+
+    public function test_timeouti_se_ne_prenose_u_drugo_poluvrijeme(): void
+    {
+        // domaćin je u prvom poluvremenu potrošio oba, u drugom ima 3 nova
+        $this->seedTimeouts($this->homeTeam, 1, 2);
+        $this->startQuarter(3);
+
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 3]))
+            ->assertCreated()
+            ->assertJsonPath('state.home.timeouts_remaining', 2);
+    }
+
+    public function test_cetvrti_timeout_u_drugom_poluvremenu_je_odbijen(): void
+    {
+        $this->seedTimeouts($this->homeTeam, 3, 2);
+        $this->startQuarter(4);
+        $this->seedTimeouts($this->homeTeam, 4, 1, 3);
+
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 4, 'minute' => 5]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'timeout_limit_reached');
+    }
+
+    public function test_u_zadnje_dvije_minute_cetvrte_najvise_dva_timeouta(): void
+    {
+        $this->startQuarter(4);
+        // dva timeouta u 9. i 10. minuti, ukupno 2 od 3 iskorištena
+        $this->seedTimeouts($this->homeTeam, 4, 2, 9);
+
+        // treći je dopušten ukupnim limitom, ali ne u zadnje 2:00
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 4, 'minute' => 10]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'timeout_limit_reached');
+
+        // ranije u četvrtini još je dopušten
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 4, 'minute' => 5]))->assertCreated();
+    }
+
+    public function test_jedan_timeout_po_produzetku(): void
+    {
+        $this->startQuarter(5);
+
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 5, 'minute' => 2]))
+            ->assertCreated()
+            ->assertJsonPath('state.home.timeouts_remaining', 0);
+
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 5, 'minute' => 4]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'timeout_limit_reached');
+    }
+
+    public function test_u_produzetku_minuta_timeouta_je_najvise_5(): void
+    {
+        $this->startQuarter(5);
+
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 5, 'minute' => 6]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('minute');
+
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 5, 'minute' => 5]))->assertCreated();
+    }
+
+    public function test_timeout_nije_moguc_ako_utakmica_nije_u_tijeku(): void
+    {
+        DB::table('utakmica')->where('id', $this->match)->update(['status' => 'Zakazana']);
+
+        $this->postJson($this->url(), $this->timeoutBody())
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'match_not_in_progress');
     }
 
     // ------------------------------------------------------------ pristup
