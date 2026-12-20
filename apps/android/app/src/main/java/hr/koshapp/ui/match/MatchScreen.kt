@@ -91,6 +91,7 @@ fun MatchContent(
     sending: Boolean = false,
     onPlayerClick: (TeamSide, Int) -> Unit = { _, _ -> },
     onScore: (Int) -> Unit = {},
+    onFoul: (String) -> Unit = {},
     onDismissPlayer: () -> Unit = {},
     timeoutTeam: TeamSide? = null,
     onTimeoutClick: (TeamSide) -> Unit = {},
@@ -154,6 +155,7 @@ fun MatchContent(
                     sending = sending,
                     errorText = errorText,
                     onScore = onScore,
+                    onFoul = onFoul,
                     onDismiss = onDismissPlayer
                 )
             }
@@ -182,6 +184,7 @@ private fun PlayerActionDialog(
     sending: Boolean,
     errorText: String?,
     onScore: (Int) -> Unit,
+    onFoul: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val c = LocalMatchPalette.current
@@ -237,17 +240,42 @@ private fun PlayerActionDialog(
                     // Ovdje će kasnije doći gumbi za prekršaje (osobna, tehnička...).
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        (1..3).forEach { points ->
-                            GrayButton(
-                                text = "+$points",
-                                onClick = { onScore(points) },
-                                enabled = !sending,
-                                border = BorderStroke(2.dp, c.line),
-                                fontSize = 28.sp,
-                                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp)
-                            )
+                        // lijevi stupac: prekršaji
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            listOf(
+                                "foul_personal" to R.string.foul_personal,
+                            ).forEach { (type, label) ->
+                                GrayButton(
+                                    text = stringResource(label),
+                                    onClick = { onFoul(type) },
+                                    enabled = !sending,
+                                    border = BorderStroke(2.dp, c.line),
+                                    fontSize = 18.sp,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        // desni stupac: koševi
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            (1..3).forEach { points ->
+                                GrayButton(
+                                    text = "+$points",
+                                    onClick = { onScore(points) },
+                                    enabled = !sending,
+                                    border = BorderStroke(2.dp, c.line),
+                                    fontSize = 28.sp,
+                                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
                     if (errorText != null) {

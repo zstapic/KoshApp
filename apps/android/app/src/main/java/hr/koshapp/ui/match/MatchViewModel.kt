@@ -90,6 +90,11 @@ class MatchViewModel(
         send("score_$points", player.side, playerId = player.playerId)
     }
 
+    // Faul za odabranog igrača (foul_personal, foul_technical, ...).
+    fun onFoul(type: String) {
+        val player = _selected.value ?: return
+        send(type, player.side, playerId = player.playerId)
+    }
     // Timeout odabrane ekipe u odabranoj minuti.
     fun onTimeout(minute: Int) {
         val side = _timeoutTeam.value ?: return

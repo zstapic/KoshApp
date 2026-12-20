@@ -57,6 +57,7 @@ fun MatchRoute(
             sending = sending,
             onPlayerClick = viewModel::onPlayerClick,
             onScore = viewModel::onScore,
+            onFoul = viewModel::onFoul,
             onDismissPlayer = viewModel::clearSelection,
             timeoutTeam = timeoutTeam,
             onTimeoutClick = viewModel::onTimeoutClick,

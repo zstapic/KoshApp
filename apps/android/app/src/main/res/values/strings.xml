@@ -54,4 +54,10 @@
     <string name="match_timeout_team">Time-out: %1$s</string>
 
     <string name="match_event_error">Radnja nije spremljena. Pokušaj ponovno.</string>
+
+    <!--Faulovi-->
+    <string name="foul_personal">Osobna pogreška (P)</string>
+    <string name="foul_technical">Tehnička pogreška (T)</string>
+    <string name="foul_unsportsmanlike">Nesportska pogreška (U)</string>
+    <string name="foul_disqualifying">Diskvalifikacijska pogreška (D)</string>
 </resources>
