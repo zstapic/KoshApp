@@ -20,7 +20,7 @@ export class MatchList implements OnInit {
   error = signal('');
 
   remove(match: Match) {
-    if (!confirm('Obrisati klub ' + match.match_number + '?')) return;
+    if (!confirm('Obrisati utakmicu ' + match.match_number + '?')) return;
     this.error.set('');
     this.matchService.delete(match.id).subscribe({
       next: () => this.matches.update(list => list.filter(c => c.id !== match.id)),
@@ -28,4 +28,6 @@ export class MatchList implements OnInit {
         this.error.set(err.error?.message ?? 'Brisanje nije uspjelo.'),
     });
   }
+
+
 }

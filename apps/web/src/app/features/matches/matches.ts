@@ -10,7 +10,7 @@ export interface Match {
   id_league:number;
   id_host:number;
   id_guest:number;
-  date:Date;
+  date:string;
   id_hall:number;
   id_referee:number;
   id_umpire1:number;
@@ -30,15 +30,15 @@ export interface Match {
 }
 
 export interface MatchInput  {
+  match_number:number;
   round:number;
-  id_league:number;
   id_host:number;
   id_guest:number;
-  date:Date;
+  date:string;
   id_hall:number;
   id_referee:number;
-  id_umpire1:number;
-  id_umpire2:number;
+  id_umpire1:number | null;
+  id_umpire2:number | null;
   id_scribber:number;
   extra_scribber:string;
   time_keeper:string;

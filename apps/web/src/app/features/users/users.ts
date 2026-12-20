@@ -25,6 +25,10 @@ export class Users {
     return this.http.get<{ data: User[] }>('/api/users');
   }
 
+  getAllScribes(): Observable<{ data: User[] }> {
+    return this.http.get<{ data: User[] }>('/api/usersS');
+  }
+
   getOne(id: number): Observable<{ data: User }> {
     return this.http.get<{ data: User }>(`/api/users/${id}`);
   }
