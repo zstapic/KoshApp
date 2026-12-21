@@ -17,12 +17,14 @@ class MatchEventService
     // tip u API-ju => ['tip' => tip u bazi, 'group' => skupina koja određuje polja i provjere]
     //   player  = događaj igrača na terenu: team + player_id (koš, faul igrača)
     //   timeout = timeout ekipe: team + minute (1-10)
+    //   substitution = zamjena: team + player_id (ulazi) + player_out_id (izlazi)
     private const TYPES = [
         'score_1' => ['tip' => 'Kos_1', 'group' => 'player'],
         'score_2' => ['tip' => 'Kos_2', 'group' => 'player'],
         'score_3' => ['tip' => 'Kos_3', 'group' => 'player'],
         'foul_personal' => ['tip' => 'Osobna_P', 'group' => 'player'],
         'timeout' => ['tip' => 'Timeout', 'group' => 'timeout'],
+        'substitution' => ['tip' => 'Zamjena', 'group' => 'substitution'],
     ];
 
     public function __construct(private MatchStateService $stateService)
@@ -56,6 +58,14 @@ class MatchEventService
                 'player_id'     => $no,
                 'player_out_id' => $no,
                 'coach_id'      => $no,
+            ],
+            // player_out_id nije uvijek obavezan (vidi checkSubstitution), pa se tamo provjerava
+            'substitution' => [
+                'team'          => $team,
+                'player_id'     => ['required', 'integer'],
+                'player_out_id' => ['nullable', 'integer'],
+                'coach_id'      => $no,
+                'minute'        => $no,
             ],
             // nepoznat tip: pravilo 'type' gore ga već odbija
             default => ['team' => $team],
@@ -133,6 +143,7 @@ class MatchEventService
         return match (self::TYPES[$data['type']]['group']) {
             'player'  => $this->checkPlayer($state, $data),
             'timeout' => $this->checkTimeout($state, $data),
+            'substitution' => $this->checkSubstitution($state, $data),
         };
     }
 
@@ -152,6 +163,57 @@ class MatchEventService
 
         if (! $player['on_court']) {
             return $this->error('Igrač broj ' . $player['jersey_number'] . ' nije na terenu.', 'player_not_on_court', 409);
+        }
+
+        return null;
+    }
+
+    //skupina 'substitution': izlazi igrac s terena, ulazi igrac s klupe (iste ekipe)
+    //ako je ekipa na terenu ostala bez igraca (npr. nakon 5. faula), igrac samo ulazi i player_out_id nije potreban
+    //inace je obavezan, da na terenu ostane 5 igraca
+    private function checkSubstitution(array $state, array $data): ?JsonResponse
+    {
+        $players = collect($state[$data['team']]['players']);
+        $in = $players->firstWhere('player_id', (int) $data['player_id']);
+        if (! $in) {
+            throw ValidationException::withMessages([
+                'player_id' => ['Igrač nije u sastavu ove ekipe.'],
+            ]);
+        }
+
+        $outId = $data['player_out_id'] ?? null;
+        $out = null;
+        if ($outId !== null) {
+            if ((int) $outId === (int) $data['player_id']) {
+                throw ValidationException::withMessages([
+                    'player_out_id' => ['Igrač ne može zamijeniti samog sebe.'],
+                ]);
+            }
+            $out = $players->firstWhere('player_id', (int) $outId);
+            if (! $out) {
+                throw ValidationException::withMessages([
+                    'player_out_id' => ['Igrač nije u sastavu ove ekipe.'],
+                ]);
+            }
+        }
+
+        $onCourt = $players->where('on_court', true)->count();
+        if ($out === null && $onCourt >= 5) {
+            throw ValidationException::withMessages([
+                'player_out_id' => ['Igrač koji izlazi je obavezan (na terenu je već 5 igrača).'],
+            ]);
+        }
+
+        if ($in['is_disqualified']) {
+            return $this->error('Igrač broj ' . $in['jersey_number'] . ' je isključen.', 'player_disqualified', 409);
+        }
+
+        if ($in['on_court']) {
+            return $this->error('Igrač broj ' . $in['jersey_number'] . ' je već na terenu.', 'player_already_on_court', 409);
+        }
+
+        if ($out !== null && ! $out['on_court']) {
+            return $this->error('Igrač broj ' . $out['jersey_number'] . ' nije na terenu.', 'player_not_on_court', 409);
         }
 
         return null;
