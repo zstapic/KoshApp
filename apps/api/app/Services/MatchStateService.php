@@ -85,7 +85,8 @@ class MatchStateService
                 ];
             } elseif ($e->id_igrac && isset(self::PLAYER_FOULS[$e->tip])) {
                 $fouls[$e->id_igrac][] = ['event_id' => $e->id, 'type' => self::PLAYER_FOULS[$e->tip], 'quarter' => $q];
-                if ($side && $q === $quarter) {
+                // ekipni faulovi vrijede za četvrtinu u tijeku; nakon quarter_end počinju od nule
+                if ($side && $quarterOpen && $q === $quarter) {
                     $teamFouls[$side]++;
                 }
             } elseif ($e->id_trener && isset(self::COACH_FOULS[$e->tip])) {
@@ -107,7 +108,10 @@ class MatchStateService
             }
         }
 
-        $teamState = function (string $side) use ($teams, $names, $score, $teamFouls, $timeouts, $hcc, $lineup, $coaches, $points, $fouls, $coachFouls, $onCourt, $quarter) {
+        // nakon quarter_end računa se za četvrtinu koja slijedi (npr. novo poluvrijeme)
+        $timeoutQuarter = $quarterOpen ? $quarter : $quarter + 1;
+
+        $teamState = function (string $side) use ($teams, $names, $score, $teamFouls, $timeouts, $hcc, $lineup, $coaches, $points, $fouls, $coachFouls, $onCourt, $timeoutQuarter) {
             $id = $teams[$side];
 
             return [
@@ -116,7 +120,7 @@ class MatchStateService
                 'team_fouls_current_quarter' => $teamFouls[$side],
                 'in_bonus' => $teamFouls[$side] >= 4, // TODO: potvrditi pravilo bonusa
                 'timeouts' => $timeouts[$side],
-                'timeouts_remaining' => $this->timeoutsRemaining($timeouts[$side], $quarter),
+                'timeouts_remaining' => $this->timeoutsRemaining($timeouts[$side], $timeoutQuarter),
                 'hcc' => $hcc[$side],
                 'players' => $lineup->where('id_selekcija', $id)->map(function ($p) use ($points, $fouls, $onCourt) {
                     $f = $fouls[$p->id_igrac] ?? [];
@@ -168,7 +172,7 @@ class MatchStateService
             'can_finish' => ! $quarterOpen && $quarter >= 4 && $score['home'] !== $score['away'],
             'score' => $score,
             'score_by_quarter' => array_map(
-                fn ($q, $s) => ['quarter' => $q, 'home' => $s['home'], 'away' => $s['away']],
+                fn ($q, $s) => ['quarter' => $q, 'home' => $s['home'], 'away' => $s['away'], 'is_finished' => $q < $quarter || ($q === $quarter && ! $quarterOpen)],
                 array_keys($byQuarter), array_values($byQuarter)
             ),
             'winner' => $finished && $score['home'] !== $score['away'] ? ($score['home'] > $score['away'] ? 'home' : 'away') : null,
