@@ -120,7 +120,19 @@ class MatchStateService
                 'hcc' => $hcc[$side],
                 'players' => $lineup->where('id_selekcija', $id)->map(function ($p) use ($points, $fouls, $onCourt) {
                     $f = $fouls[$p->id_igrac] ?? [];
-                    $disqualified = count($f) >= 5 || in_array('D', array_column($f, 'type'), true);
+
+                    $fouls_by_category = array_count_values(array_column($f, 'type'));
+                    $personal = $fouls_by_category['P'] ?? 0;
+                    $technical = $fouls_by_category['T'] ?? 0;
+                    $unsportsmanlike = $fouls_by_category['U'] ?? 0;
+                    $disqualifying = $fouls_by_category['D'] ?? 0;
+                    $total = $personal + $technical + $unsportsmanlike + $disqualifying;
+
+                    $disqualified = $total >= 5
+                        || $technical >= 2
+                        || $unsportsmanlike >= 2
+                        || ($technical >= 1 && $unsportsmanlike >= 1)
+                        || $disqualifying >= 1;
 
                     return [
                         'player_id' => (int) $p->id_igrac, 'jersey_number' => (int) $p->broj_dresa,

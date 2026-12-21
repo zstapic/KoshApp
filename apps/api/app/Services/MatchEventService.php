@@ -23,6 +23,9 @@ class MatchEventService
         'score_2' => ['tip' => 'Kos_2', 'group' => 'player'],
         'score_3' => ['tip' => 'Kos_3', 'group' => 'player'],
         'foul_personal' => ['tip' => 'Osobna_P', 'group' => 'player'],
+        'foul_technical' => ['tip' => 'Tehnicka_T', 'group' => 'player'],
+        'foul_unsportsmanlike' => ['tip' => 'Nesportska_U', 'group' => 'player'],
+        'foul_disqualifying' => ['tip' => 'Diskvalifikacijska_D', 'group' => 'player'],
         'timeout' => ['tip' => 'Timeout', 'group' => 'timeout'],
         'substitution' => ['tip' => 'Zamjena', 'group' => 'substitution'],
     ];
