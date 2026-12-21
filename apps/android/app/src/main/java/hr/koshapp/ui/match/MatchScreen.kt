@@ -97,6 +97,12 @@ fun MatchContent(
     onTimeoutClick: (TeamSide) -> Unit = {},
     onTimeout: (Int) -> Unit = {},
     onDismissTimeout: () -> Unit = {},
+    substitution: SubstitutionDraft? = null,
+    onSubstitutionClick: (TeamSide) -> Unit = {},
+    onSubstitutionOut: (Int) -> Unit = {},
+    onSubstitutionIn: (Int) -> Unit = {},
+    onSubstitutionConfirm: () -> Unit = {},
+    onDismissSubstitution: () -> Unit = {},
     errorText: String? = null
 ) {
     val quarterLabel = if (state.isOvertime) "OT" else "Q${state.quarter}"
@@ -134,7 +140,7 @@ fun MatchContent(
                                 onPlayerClick = onPlayerClick,
                                 modifier = Modifier.weight(1f).fillMaxWidth()
                             )
-                            BenchRow(state, quarterLabel)
+                            BenchRow(state, quarterLabel, onSubstitutionClick)
                         }
                         SidePanel(
                             state = state,
@@ -157,6 +163,21 @@ fun MatchContent(
                     onScore = onScore,
                     onFoul = onFoul,
                     onDismiss = onDismissPlayer
+                )
+            }
+
+            substitution?.let { draft ->
+                val home = draft.side == TeamSide.Home
+                SubstitutionDialog(
+                    team = if (home) state.homeTeam else state.awayTeam,
+                    color = if (home) palette.home else palette.away,
+                    draft = draft,
+                    sending = sending,
+                    errorText = errorText,
+                    onOut = onSubstitutionOut,
+                    onIn = onSubstitutionIn,
+                    onConfirm = onSubstitutionConfirm,
+                    onDismiss = onDismissSubstitution
                 )
             }
 
@@ -293,6 +314,158 @@ private fun PlayerActionDialog(
     }
 }
 
+// ---------- Popup za zamjenu igrača ----------
+
+@Composable
+private fun SubstitutionDialog(
+    team: TeamUi,
+    color: Color,
+    draft: SubstitutionDraft,
+    sending: Boolean,
+    errorText: String?,
+    onOut: (Int) -> Unit,
+    onIn: (Int) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalMatchPalette.current
+    val onCourt = team.players.filter { it.onCourt }
+    val bench = team.players.filter { !it.onCourt && !it.disqualified }
+    // kad je na terenu manje od 5 igrača, igrač koji izlazi nije obavezan
+    val outOptional = onCourt.size < 5
+    val canConfirm = !sending && draft.inId != null && (draft.outId != null || outOptional)
+
+    BackHandler(onBack = onDismiss)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = c.panel,
+            contentColor = c.text,
+            modifier = Modifier
+                .width(760.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+        ) {
+            ProvideTextStyle(TextStyle(fontFamily = InterFamily)) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.match_sub_title, team.name),
+                            color = color,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "✕",
+                            fontSize = 28.sp,
+                            modifier = Modifier
+                                .clickable(onClick = onDismiss)
+                                .padding(8.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SubstitutionColumn(
+                            title = stringResource(R.string.match_sub_out),
+                            players = onCourt,
+                            color = color,
+                            selectedId = draft.outId,
+                            onClick = onOut,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            Modifier
+                                .width(3.dp)
+                                .heightIn(min = 160.dp)
+                                .background(c.line)
+                        )
+                        SubstitutionColumn(
+                            title = stringResource(R.string.match_sub_in),
+                            players = bench,
+                            color = color,
+                            selectedId = draft.inId,
+                            onClick = onIn,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (outOptional) {
+                        Text(
+                            text = stringResource(R.string.match_sub_out_optional),
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                    }
+                    if (errorText != null) {
+                        Text(
+                            text = errorText,
+                            color = Color(0xFFD32F2F),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    GrayButton(
+                        text = stringResource(R.string.match_sub_confirm),
+                        onClick = onConfirm,
+                        enabled = canConfirm,
+                        border = BorderStroke(2.dp, c.line),
+                        fontSize = 22.sp,
+                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubstitutionColumn(
+    title: String,
+    players: List<PlayerUi>,
+    color: Color,
+    selectedId: Int?,
+    onClick: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        FlowRow(
+            maxItemsInEachRow = 3,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            players.forEach { p ->
+                PlayerChip(
+                    number = p.number.toString(),
+                    name = shortName(p.name),
+                    color = color,
+                    size = 56.dp,
+                    width = 96.dp,
+                    selected = selectedId == p.id,
+                    onClick = { onClick(p.id) }
+                )
+            }
+        }
+    }
+}
+
 // ---------- Popup za izbor minute timeouta ----------
 
 @Composable
@@ -406,8 +579,11 @@ private fun CourtWithPlayers(
 
         val playerSize = maxWidth * 0.085f
         val chipWidth = playerSize + 28.dp
-        state.homeTeam.players.filter { it.onCourt }.take(5).forEachIndexed { i, p ->
-            val (fx, fy) = homeSlots[i]
+        // igrač koji ulazi preuzima polje igrača koji izlazi, ostali ostaju na svojim poljima
+        val homeSlotOf = remember { mutableMapOf<Int, Int>() }
+        val awaySlotOf = remember { mutableMapOf<Int, Int>() }
+        assignSlots(homeSlotOf, state.homeTeam.players).forEach { (slot, p) ->
+            val (fx, fy) = homeSlots[slot]
             PlayerChip(
                 number = p.number.toString(),
                 name = shortName(p.name),
@@ -423,8 +599,8 @@ private fun CourtWithPlayers(
                 )
             )
         }
-        state.awayTeam.players.filter { it.onCourt }.take(5).forEachIndexed { i, p ->
-            val (fx, fy) = awaySlots[i]
+        assignSlots(awaySlotOf, state.awayTeam.players).forEach { (slot, p) ->
+            val (fx, fy) = awaySlots[slot]
             PlayerChip(
                 number = p.number.toString(),
                 name = shortName(p.name),
@@ -450,6 +626,18 @@ private fun CourtWithPlayers(
                 .padding(top = 8.dp)
         )
     }
+}
+
+// Dodjela polja na terenu (0-4) igračima koji su na terenu. Igrač koji je već na terenu
+// zadržava svoje polje, a novi igrač dobiva slobodno (npr. ono igrača koji je izašao).
+private fun assignSlots(slotOf: MutableMap<Int, Int>, players: List<PlayerUi>): List<Pair<Int, PlayerUi>> {
+    val onCourt = players.filter { it.onCourt }.take(5)
+    slotOf.keys.retainAll(onCourt.map { it.id }.toSet())
+    val free = (0 until 5).filter { it !in slotOf.values }.toMutableList()
+    onCourt.forEach { p ->
+        if (p.id !in slotOf && free.isNotEmpty()) slotOf[p.id] = free.removeAt(0)
+    }
+    return onCourt.mapNotNull { p -> slotOf[p.id]?.let { it to p } }
 }
 
 // "Ivan Horvat" -> "I. Horvat"
@@ -533,7 +721,11 @@ private fun PlayerCircle(
 // ---------- Klupa i timski prekršaji ----------
 
 @Composable
-private fun BenchRow(state: MatchUiState, quarterLabel: String) {
+private fun BenchRow(
+    state: MatchUiState,
+    quarterLabel: String,
+    onSubstitutionClick: (TeamSide) -> Unit
+) {
     val c = LocalMatchPalette.current
     Row(
         modifier = Modifier
@@ -541,14 +733,22 @@ private fun BenchRow(state: MatchUiState, quarterLabel: String) {
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        BenchPanel(state.homeTeam, c.home, quarterLabel, false, Modifier.weight(1f).fillMaxHeight())
+        BenchPanel(
+            state.homeTeam, c.home, quarterLabel, false,
+            { onSubstitutionClick(TeamSide.Home) },
+            Modifier.weight(1f).fillMaxHeight()
+        )
         Box(
             Modifier
                 .width(3.dp)
                 .fillMaxHeight()
                 .background(c.line)
         )
-        BenchPanel(state.awayTeam, c.away, quarterLabel, true, Modifier.weight(1f).fillMaxHeight())
+        BenchPanel(
+            state.awayTeam, c.away, quarterLabel, true,
+            { onSubstitutionClick(TeamSide.Away) },
+            Modifier.weight(1f).fillMaxHeight()
+        )
     }
 }
 
@@ -558,6 +758,7 @@ private fun BenchPanel(
     color: Color,
     quarterLabel: String,
     mirrored: Boolean,
+    onSubstitutionClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = LocalMatchPalette.current
@@ -578,7 +779,7 @@ private fun BenchPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (mirrored) {
-                    GrayButton("↕ $substitution", fontSize = 18.sp)
+                    GrayButton("↕ $substitution", fontSize = 18.sp, onClick = onSubstitutionClick)
                     Text(
                         text = benchLabel,
                         fontWeight = FontWeight.Bold,
@@ -601,7 +802,7 @@ private fun BenchPanel(
                             .weight(1f)
                             .padding(end = 8.dp)
                     )
-                    GrayButton("$substitution ↕", fontSize = 18.sp)
+                    GrayButton("$substitution ↕", fontSize = 18.sp, onClick = onSubstitutionClick)
                 }
             }
             FlowRow(

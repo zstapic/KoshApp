@@ -12,6 +12,7 @@ import hr.koshapp.data.repository.MatchStateRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -36,6 +37,10 @@ class MatchViewModel(
     private val _timeoutTeam = MutableStateFlow<TeamSide?>(null)
     val timeoutTeam: StateFlow<TeamSide?> = _timeoutTeam.asStateFlow()
 
+    // zamjena u tijeku (null ako popup nije otvoren)
+    private val _substitution = MutableStateFlow<SubstitutionDraft?>(null)
+    val substitution: StateFlow<SubstitutionDraft?> = _substitution.asStateFlow()
+
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
 
@@ -54,6 +59,7 @@ class MatchViewModel(
         _uiState.value = MatchScreenState.Loading
         _selected.value = null
         _timeoutTeam.value = null
+        _substitution.value = null
         viewModelScope.launch {
             repository.getMatchState(matchId)
                 .onSuccess { _uiState.value = MatchScreenState.Success(it.toUi()) }
@@ -84,6 +90,36 @@ class MatchViewModel(
         _timeoutTeam.value = null
     }
 
+    // Dodir na "Zamjena" otvara popup za zamjenu u toj ekipi.
+    fun onSubstitutionClick(side: TeamSide) {
+        _error.value = null
+        _substitution.value = SubstitutionDraft(side)
+    }
+
+    // Ponovni dodir na već odabranog igrača poništava odabir.
+    fun onSubstitutionOut(playerId: Int) {
+        _error.value = null
+        _substitution.update { it?.copy(outId = if (it.outId == playerId) null else playerId) }
+    }
+
+    fun onSubstitutionIn(playerId: Int) {
+        _error.value = null
+        _substitution.update { it?.copy(inId = if (it.inId == playerId) null else playerId) }
+    }
+
+    fun clearSubstitution() {
+        _error.value = null
+        _substitution.value = null
+    }
+
+    // Zamjena: igrač koji ulazi je obavezan, a igrač koji izlazi je opcionalan
+    // samo kada je ekipa na terenu ostala s manje od 5 igrača (provjerava poslužitelj).
+    fun onSubstitutionConfirm() {
+        val draft = _substitution.value ?: return
+        val playerIn = draft.inId ?: return
+        send("substitution", draft.side, playerId = playerIn, playerOutId = draft.outId)
+    }
+
     // Koš za odabranog igrača.
     fun onScore(points: Int) {
         val player = _selected.value ?: return
@@ -102,7 +138,13 @@ class MatchViewModel(
     }
 
     // Zajednički put za sve vrste događaja: nova vrsta je samo drugačiji type i polja.
-    private fun send(type: String, side: TeamSide, playerId: Int? = null, minute: Int? = null) {
+    private fun send(
+        type: String,
+        side: TeamSide,
+        playerId: Int? = null,
+        playerOutId: Int? = null,
+        minute: Int? = null
+    ) {
         val current = _uiState.value as? MatchScreenState.Success ?: return
         if (_sending.value) return
 
@@ -110,6 +152,7 @@ class MatchViewModel(
             type = type,
             team = if (side == TeamSide.Home) "home" else "away",
             playerId = playerId,
+            playerOutId = playerOutId,
             minute = minute,
             quarter = current.match.quarter
         )
@@ -128,6 +171,7 @@ class MatchViewModel(
                     type = body.type,
                     team = body.team,
                     playerId = body.playerId,
+                    playerOutId = body.playerOutId,
                     quarter = body.quarter,
                     minute = body.minute
                 )
@@ -136,6 +180,7 @@ class MatchViewModel(
                     pending = null
                     _selected.value = null
                     _timeoutTeam.value = null
+                    _substitution.value = null
                     _uiState.value = MatchScreenState.Success(it.toUi())
                 }
                 .onFailure { e ->
@@ -159,6 +204,7 @@ class MatchViewModel(
         val type: String,
         val team: String,
         val playerId: Int?,
+        val playerOutId: Int?,
         val minute: Int?,
         val quarter: Int
     )

@@ -37,6 +37,11 @@
     <string name="match_swap_sides">Zamijeni strane\n⇄</string>
     <string name="match_bench">Klupa %1$s</string>
     <string name="match_substitution">Zamjena</string>
+    <string name="match_sub_title">Zamjena: %1$s</string>
+    <string name="match_sub_out">Izlazi s terena</string>
+    <string name="match_sub_in">Ulazi s klupe</string>
+    <string name="match_sub_confirm">Potvrdi zamjenu</string>
+    <string name="match_sub_out_optional">Na terenu je manje od 5 igrača, pa igrač koji izlazi nije obavezan.</string>
     <string name="match_team_fouls_title">Timski prekršaji u %1$s:</string>
     <string name="match_bonus">BONUS!</string>
     <string name="match_vs">vs</string>
