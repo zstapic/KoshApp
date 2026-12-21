@@ -23,7 +23,7 @@ class MatchController extends Controller
      public function getUpcomingMatches(Request $request)
     {
         return $this->upit($request)
-            ->where('status', 'Zakazana')
+            ->whereIn('status', ['Zakazana', 'U_tijeku']) // Ako se aplikacija ugasi tijekom utakmice, ne može se više vratiti nazad zato je dodan (u tijeku)
             ->get();
     }
 
