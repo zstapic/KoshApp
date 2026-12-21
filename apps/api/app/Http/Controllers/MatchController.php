@@ -283,7 +283,7 @@ class MatchController extends Controller
                 'protest' => $utakmica->prosvjed,
                 'protest_footnote' => $utakmica->prosvjed_napomena,
             ],
-        ], 200);
+        ], 201);
     }
 
     //GET /matches/{match}
