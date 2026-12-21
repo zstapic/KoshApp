@@ -1,0 +1,122 @@
+<div class="card">
+  <h2>{{ id === null ? 'Nova utakmica' : 'Uredi utakmicu' }}</h2>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+    <label class="field">
+        <span>Broj utakmice</span>
+        <input type="number" min="1" max="15000" [(ngModel)]="number" />
+    </label>
+
+    <label class="field">
+        <span>Kolo</span>
+        <input type="number" min="1" max="15" [(ngModel)]="round" />
+    </label>
+
+    <label class="field">
+        <span>Izdanje lige</span>
+        <select [(ngModel)]="leagueId">
+            <option [ngValue]="0">-- odaberi izdanje lige --</option>
+        @for (league of leagues(); track league.id) {
+            <option [ngValue]="league.id">{{ league.id }}</option>
+        }
+        </select>
+    </label>
+
+    <label class="field">
+        <span>Selekcija domaćina</span>
+        <select [(ngModel)]="clubTeamDId">
+            <option [ngValue]="0">-- odaberi selekciju domaćina --</option>
+        @for (clubTeam of clubTeams(); track clubTeam.id) {
+            <option [ngValue]="clubTeam.id">{{ clubTeam.name }}</option>
+        }
+        </select>
+    </label>
+
+    <label class="field">
+        <span>Selekcija gosta</span>
+        <select [(ngModel)]="clubTeamGId">
+            <option [ngValue]="0">-- odaberi selekciju gosta --</option>
+        @for (clubTeam of clubTeams(); track clubTeam.id) {
+            <option [ngValue]="clubTeam.id">{{ clubTeam.name }}</option>
+        }
+        </select>
+    </label>
+
+    <label class="field">
+        <span>Datum i vrijeme</span>
+        <input type="datetime-local" [(ngModel)]="date" />
+    </label>
+
+    <label class="field">
+        <span>Dvorana</span>
+        <select [(ngModel)]="hallId">
+            <option [ngValue]="0">-- odaberi dvoranu --</option>
+        @for (hall of halls(); track hall.id) {
+            <option [ngValue]="hall.id">{{ hall.name }}</option>
+        }
+        </select>
+    </label>
+
+    <label class="field">
+        <span>Sudac</span>
+        <select [(ngModel)]="refereeId">
+            <option [ngValue]="0">-- odaberi glavnog suca --</option>
+        @for (referee of referees(); track referee.id) {
+            <option [ngValue]="referee.id">{{ referee.first_name + " " +  referee.last_name}}</option>
+        }
+        </select>
+    </label>
+
+    <label class="field">
+        <span>Pomoćni sudac 1</span>
+        <select [(ngModel)]="refereeId1">
+            <option [ngValue]="null">-- odaberi pomoćnog suca 1 --</option>
+        @for (referee of referees(); track referee.id) {
+            <option [ngValue]="referee.id">{{ referee.first_name + " " +  referee.last_name }}</option>
+        }
+        </select>
+    </label>
+
+    <label class="field">
+        <span>Pomoćni sudac 2</span>
+        <select [(ngModel)]="refereeId2">
+            <option [ngValue]="null">-- odaberi pomoćnog suca 2 --</option>
+        @for (referee of referees(); track referee.id) {
+            <option [ngValue]="referee.id">{{ referee.first_name + " " +  referee.last_name }}</option>
+        }
+        </select>
+    </label>
+
+    <label class="field">
+        <span>Zapisničar</span>
+        <select [(ngModel)]="scribberId">
+            <option [ngValue]="0">-- odaberi zapisničara --</option>
+        @for (scribber of scribbers(); track scribber.id) {
+            <option [ngValue]="scribber.id">{{ scribber.username }}</option>
+        }
+        </select>
+    </label>
+
+    <label class="field">
+        <span>Pomoćni zapisničar</span>
+        <input [(ngModel)]="extraScribber" />
+    </label>
+
+    <label class="field">
+        <span>Mjeritelj vremena</span>
+        <input [(ngModel)]="timeKeeper" />
+    </label>
+
+    <label class="field">
+        <span>Operater 24s</span>
+        <input [(ngModel)]="operater24s" />
+    </label>
+
+    <div class="actions">
+        <a class="btn btn-secondary" routerLink="/utakmice">Odustani</a>
+        <button class="btn btn-primary" (click)="save()">Spremi</button>
+    </div>
+</div>
