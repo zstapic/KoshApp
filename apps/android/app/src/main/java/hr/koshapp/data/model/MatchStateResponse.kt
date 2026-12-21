@@ -10,7 +10,31 @@ data class MatchStateDto(
     @SerializedName("current_quarter") val currentQuarter: Int,
     @SerializedName("is_overtime") val isOvertime: Boolean,
     val home: TeamStateDto,
-    val away: TeamStateDto
+    val away: TeamStateDto,
+    // null ako ih poslužitelj ne pošalje
+    @SerializedName("score_by_quarter") val scoreByQuarter: List<QuarterScoreDto>? = null,
+    @SerializedName("running_score") val runningScore: List<RunningScoreDto>? = null
+)
+
+// Bodovi postignuti u jednoj četvrtini (nisu kumulativni)
+data class QuarterScoreDto(
+    val quarter: Int,
+    val home: Int,
+    val away: Int,
+    @SerializedName("is_finished") val isFinished: Boolean = false
+)
+
+// Jedan koš u tijeku rezultata, s ukupnim rezultatom nakon njega
+data class RunningScoreDto(
+    @SerializedName("event_id") val eventId: String?,
+    val sequence: Int,
+    val team: String?,                                // "home" ili "away"
+    @SerializedName("player_id") val playerId: Int?,
+    @SerializedName("jersey_number") val jerseyNumber: Int?,
+    val points: Int,
+    @SerializedName("home_score") val homeScore: Int,
+    @SerializedName("away_score") val awayScore: Int,
+    val quarter: Int
 )
 
 data class TeamStateDto(
