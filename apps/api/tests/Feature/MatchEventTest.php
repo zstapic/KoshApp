@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 // KOSH-107 – POST /api/matches/{match}/events (koševi)
 class MatchEventTest extends TestCase
@@ -686,141 +687,174 @@ class MatchEventTest extends TestCase
         $this->withToken($tokenA->plainTextToken)->postJson($this->url(), $this->body())->assertCreated();
     }
 
-    //------------------------------------osobni faulovi igrača
+    //------------------------------------ faulovi igrača
 
-    //pomocna funkcija za kreiranje vise falova zaredom
-    private function seedFouls(int $player, int $team, int $quarter, int $count): void
+    private function seedFouls(int $player, int $team, int $quarter, int $count, string $tip): void
     {
         for ($i = 0; $i < $count; $i++) {
             DB::table('aktivnost')->insert([
                 'id' => (string) \Illuminate\Support\Str::uuid(),
                 'redni_broj' => (int) DB::table('aktivnost')->where('id_utakmica', $this->match)->max('redni_broj') + 1,
-                'id_utakmica' => $this->match, 
-                'tip' => 'Osobna_P', 
+                'id_utakmica' => $this->match,
+                'tip' => $tip,
                 'id_igrac' => $player,
-                'id_selekcija' => $team, 
-                'cetvrtina' => $quarter, 
-                'kreirano' => now(), 
+                'id_selekcija' => $team,
+                'cetvrtina' => $quarter,
+                'kreirano' => now(),
                 'ponisten' => false,
             ]);
         }
     }
 
-    public function test_zapisuje_osobni_faul_i_vraca_stanje(): void
+    public static function vrsteFaulova(): array
     {
-         $body = $this->body(['type' => 'foul_personal']);
+        return [
+            'osobni' => ['foul_personal', 'Osobna_P', 'P'],
+            'tehnicki' => ['foul_technical', 'Tehnicka_T', 'T'],
+            'nesportski' => ['foul_unsportsmanlike', 'Nesportska_U', 'U'],
+            'diskvalificirajuci' => ['foul_disqualifying', 'Diskvalifikacijska_D', 'D'],
+        ];
+    }
+ 
+    private function igrac(\Illuminate\Testing\TestResponse $response, int $id): array
+    {
+        return collect($response->json('state.home.players'))->firstWhere('player_id', $id);
+    }
 
+    #[DataProvider('vrsteFaulova')]
+    public function test_zapisuje_faul_i_vraca_stanje(string $type, string $tip, string $oznaka): void
+    {
+        $body = $this->body(['type' => $type]);
+ 
         $response = $this->postJson($this->url(), $body)
             ->assertCreated()
             ->assertJsonPath('data.id', $body['id'])
-            ->assertJsonPath('data.type', 'foul_personal')
+            ->assertJsonPath('data.type', $type)
             ->assertJsonPath('data.team', 'home')
             ->assertJsonPath('data.player_id', $this->home[0])
             ->assertJsonPath('data.minute', null)
             ->assertJsonPath('state.home.team_fouls_current_quarter', 1);
-
-        $player = collect($response->json('state.home.players'))->firstWhere('player_id', $this->home[0]);
+ 
+        $player = $this->igrac($response, $this->home[0]);
         $this->assertSame(1, $player['foul_count']);
-        $this->assertFalse($player['is_disqualified']);
-
+        $this->assertSame($oznaka, $player['fouls'][0]['type']);
+        // samo D isključuje već prvim faulom
+        if($oznaka === 'D'){
+            $this->assertSame(true, $player['is_disqualified']);
+        }else{
+            $this->assertSame(false, $player['is_disqualified']);
+        }
+        
         $this->assertDatabaseHas('aktivnost', [
-            'id_utakmica' => $this->match, 'tip' => 'Osobna_P', 'id_igrac' => $this->home[0],
+            'id' => $body['id'], 'id_utakmica' => $this->match, 'tip' => $tip, 'id_igrac' => $this->home[0],
             'id_selekcija' => $this->homeTeam, 'cetvrtina' => 1, 'ponisten' => 0,
         ]);
     }
-
-      public function test_ponovljeni_osobni_faul_ne_stvara_duplikat(): void
+ 
+    #[DataProvider('vrsteFaulova')]
+    public function test_ponovljeni_faul_ne_stvara_duplikat(string $type): void
     {
-        $body = $this->body(['type' => 'foul_personal']);
-
+        $body = $this->body(['type' => $type]);
+ 
         $this->postJson($this->url(), $body)->assertCreated();
         $this->postJson($this->url(), $body)
             ->assertOk()
             ->assertJsonPath('data.id', $body['id']);
-
+ 
         $this->assertDatabaseCount('aktivnost', 1);
     }
-
-     public function test_cetvrti_faul_ne_iskljucuje_igraca(): void
+ 
+    #[DataProvider('vrsteFaulova')]
+    public function test_isti_id_faula_s_drugim_podacima_je_konflikt(string $type): void
     {
-        $body = $this->body(['type' => 'foul_personal']);
-        $this->seedFouls($this->home[0], $this->homeTeam, 1, 3);
-
-        $response = $this->postJson($this->url(), $body)->assertCreated();
-
-        $player = collect($response->json('state.home.players'))->firstWhere('player_id', $this->home[0]);
-        $this->assertSame(4, $player['foul_count']);
-        $this->assertFalse($player['is_disqualified']);
-    }
-
-    public function test_peti_osobni_faul_iskljucuje_igraca(): void
-    {
-        $body = $this->body(['type' => 'foul_personal']);
-        $this->seedFouls($this->home[0], $this->homeTeam, 1, 4);
-
-        $response = $this->postJson($this->url(), $body)->assertCreated();
-
-        $player = collect($response->json('state.home.players'))->firstWhere('player_id', $this->home[0]);
-        $this->assertSame(5, $player['foul_count']);
-        $this->assertTrue($player['is_disqualified']);
-
-        // isključeni igrač više ne smije praviti faul
-         $body = $this->body(['type' => 'foul_personal']);
-        $this->postJson($this->url(), $body)
-            ->assertStatus(409)
-            ->assertJsonPath('code', 'player_disqualified');
-    }
-
-    public function test_faulovi_ekipe_se_broje_po_cetvrtini(): void
-    {
-        $this->seedFouls($this->home[1], $this->homeTeam, 1, 2);
-        $this->startQuarter(2);
-
-        $body = $this->body(['type' => 'foul_personal', 'quarter' => 2]);
-
-        $this->postJson($this->url(), $body)
-            ->assertCreated()
-            ->assertJsonPath('state.home.team_fouls_current_quarter', 1);
-    }
-
-    public function test_igrac_s_klupe_ne_moze_napraviti_faul(): void
-    {
-        $body = $this->body(['type' => 'foul_personal', 'player_id' => $this->home[5]]);
-
-        $this->postJson($this->url(), $body)
-            ->assertStatus(409)
-            ->assertJsonPath('code', 'player_not_on_court');
-    }
-
-    public function test_osobni_faul_zahtijeva_igraca_i_ne_prima_minutu(): void
-    {
-        $body = $this->body(['type' => 'foul_personal']);
-
-        unset($body['player_id']);
-
-        $this->postJson($this->url(), $body)
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('player_id');
-
-        $body = $this->body(['type' => 'foul_personal', 'minute' => 3 ]);
-        $this->postJson($this->url(), $body)
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('minute');
-
-        $this->assertDatabaseCount('aktivnost', 0);
-    }
-
-    public function test_isti_id_s_drugim_sadrzajem_je_konflikt_za_faul(): void
-    {
-        $body = $this->body(['type' => 'foul_personal']);
+        $body = $this->body(['type' => $type]);
         $this->postJson($this->url(), $body)->assertCreated();
-
-        // isti id, ali drugi igrač
+ 
         $this->postJson($this->url(), array_merge($body, ['player_id' => $this->home[1]]))
             ->assertStatus(409)
             ->assertJsonPath('code', 'event_id_conflict');
-
+ 
         $this->assertDatabaseCount('aktivnost', 1);
     }
+ 
+    #[DataProvider('vrsteFaulova')]
+    public function test_faul_zahtijeva_igraca_i_ne_prima_minutu(string $type): void
+    {
+        $bezIgraca = $this->body(['type' => $type]);
+        unset($bezIgraca['player_id']);
+ 
+        $this->postJson($this->url(), $bezIgraca)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('player_id');
+ 
+        $this->postJson($this->url(), $this->body(['type' => $type, 'minute' => 3]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('minute');
+ 
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+ 
+    #[DataProvider('vrsteFaulova')]
+    public function test_faulovi_ekipe_se_broje_po_cetvrtini(string $type, string $tip): void
+    {
+        $this->seedFouls($this->home[1], $this->homeTeam, 1, 1, $tip);
+        $this->startQuarter(2);
+ 
+        $this->postJson($this->url(), $this->body(['type' => $type, 'quarter' => 2]))
+            ->assertCreated()
+            ->assertJsonPath('state.home.team_fouls_current_quarter', 1);
+    }
+ 
+    #[DataProvider('vrsteFaulova')]
+    public function test_igrac_s_klupe_ne_moze_napraviti_faul(string $type): void
+    {
+        $this->postJson($this->url(), $this->body(['type' => $type, 'player_id' => $this->home[5]]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'player_not_on_court');
+ 
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+ 
+    // ------------------------------------------------------------ isključenje
+ 
+    // [tip ranijih faulova u bazi, koliko ih seedati, novi faul, isključen?]
+    public static function slucajeviIskljucenja(): array
+    {
+        return [
+            '4 osobna' => ['Osobna_P', 3, 'foul_personal', false],
+            '5 osobnih' => ['Osobna_P', 4, 'foul_personal', true],
+            '1 tehnicki' => ['Tehnicka_T', 0, 'foul_technical', false],
+            '1 nesportski' => ['Nesportska_U', 0, 'foul_unsportsmanlike', false],
+            '2 tehnicka' => ['Tehnicka_T', 1, 'foul_technical', true],
+            '2 nesportska' => ['Nesportska_U', 1, 'foul_unsportsmanlike', true],
+            'tehnicki i nesportski' => ['Tehnicka_T', 1, 'foul_unsportsmanlike', true],
+            'diskvalificirajuci' => ['Osobna_P', 0, 'foul_disqualifying', true],
+            '3 osobna i 1 tehnicki' => ['Osobna_P', 3, 'foul_technical', false],
+            '3 osobna i 1 nesportski' => ['Osobna_P', 3, 'foul_unsportsmanlike', false],
+            '4 osobna i 1 tehnicki' => ['Osobna_P', 4, 'foul_technical', true],
+            '4 osobna i 1 nesportski' => ['Osobna_P', 4, 'foul_unsportsmanlike', true]
+        ];
+    }
+ 
+    #[DataProvider('slucajeviIskljucenja')]
+    public function test_iskljucenje_igraca(string $raniji, int $koliko, string $type, bool $iskljucen): void
+    {
+        $this->seedFouls($this->home[0], $this->homeTeam, 1, $koliko, $raniji);
+ 
+        $response = $this->postJson($this->url(), $this->body(['type' => $type]))
+            ->assertCreated()
+            ->assertJsonPath('state.home.team_fouls_current_quarter', $koliko + 1);
+ 
+        $player = $this->igrac($response, $this->home[0]);
+        $this->assertSame($koliko + 1, $player['foul_count']);
+        $this->assertSame($iskljucen, $player['is_disqualified']);
+        $this->assertSame(! $iskljucen, $player['on_court']);
+ 
+        if ($iskljucen) {
+            // isključeni igrač više ne može dobiti faul
+            $this->postJson($this->url(), $this->body(['type' => $type]))
+                ->assertStatus(409)
+                ->assertJsonPath('code', 'player_disqualified');
+        }
+    }
 }
-
