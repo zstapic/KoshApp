@@ -283,7 +283,29 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
-
+          
+  /users/roles/{role}:
+    parameters:
+      - $ref: '#/components/parameters/UserRole'
+    get:
+      tags: [Users]
+      operationId: getUsersByRole
+      summary: Popis korisnika prema ulozi
+      description: |
+        **Uloga:** admin
+      x-roles: [admin]
+      responses:
+        '200':
+          description: Popis korisnika s traženom ulogom
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          
   /users/{user}:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -2643,6 +2665,13 @@ components:
       required: true
       schema:
         type: integer
+    UserRole:
+      name: role
+      in: path
+      required: true
+      description: Uloga korisnika (API trenutno koristi npr. Zapisnicar)
+      schema:
+        type: string
     SeasonId:
       name: season
       in: path
