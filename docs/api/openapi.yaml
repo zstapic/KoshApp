@@ -283,7 +283,29 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
-
+          
+  /users/roles/{role}:
+    parameters:
+      - $ref: '#/components/parameters/UserRole'
+    get:
+      tags: [Users]
+      operationId: getUsersByRole
+      summary: Popis korisnika prema ulozi
+      description: |
+        **Uloga:** admin
+      x-roles: [admin]
+      responses:
+        '200':
+          description: Popis korisnika s traženom ulogom
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          
   /users/{user}:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -301,33 +323,6 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [data]
-                properties:
-                  data:
-                    $ref: '#/components/schemas/User'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /users/roles/{role}:
-    parameters:
-      - $ref: '#/components/parameters/role'
-    get:
-      tags: [Users]
-      operationId: getUsersByRole
-      summary: Svi korisnici sa određenom ulogom
-      description: |
-        **Uloga:** admin
-      x-roles: [admin]
-      responses:
-        '200':
-          description: Popis korisnika
-          content:
-            application/json:
-              schema:
-                type: array
                 required: [data]
                 properties:
                   data:
@@ -2670,6 +2665,13 @@ components:
       required: true
       schema:
         type: integer
+    UserRole:
+      name: role
+      in: path
+      required: true
+      description: Uloga korisnika (API trenutno koristi npr. Zapisnicar)
+      schema:
+        type: string
     SeasonId:
       name: season
       in: path
