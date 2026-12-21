@@ -18,6 +18,7 @@ class MatchEventService
     //   player  = događaj igrača na terenu: team + player_id (koš, faul igrača)
     //   timeout = timeout ekipe: team + minute (1-10)
     //   substitution = zamjena: team + player_id (ulazi) + player_out_id (izlazi)
+    //   quarter_end = kraj četvrtine: samo quarter (bez ekipe, igrača i minute)
     private const TYPES = [
         'score_1' => ['tip' => 'Kos_1', 'group' => 'player'],
         'score_2' => ['tip' => 'Kos_2', 'group' => 'player'],
@@ -28,6 +29,7 @@ class MatchEventService
         'foul_disqualifying' => ['tip' => 'Diskvalifikacijska_D', 'group' => 'player'],
         'timeout' => ['tip' => 'Timeout', 'group' => 'timeout'],
         'substitution' => ['tip' => 'Zamjena', 'group' => 'substitution'],
+        'quarter_end' => ['tip' => 'Zavrsi_cetvrtinu', 'group' => 'quarter_end'],
     ];
 
     public function __construct(private MatchStateService $stateService)
@@ -67,6 +69,13 @@ class MatchEventService
                 'team'          => $team,
                 'player_id'     => ['required', 'integer'],
                 'player_out_id' => ['nullable', 'integer'],
+                'coach_id'      => $no,
+                'minute'        => $no,
+            ],
+            'quarter_end' => [
+                'team'          => $no,
+                'player_id'     => $no,
+                'player_out_id' => $no,
                 'coach_id'      => $no,
                 'minute'        => $no,
             ],
@@ -131,23 +140,64 @@ class MatchEventService
         }
 
         $state = $this->stateService->build($m);
+        $group = self::TYPES[$data['type']]['group'];
 
-        if (! $state['quarter_open']) {
-            return $this->error('Četvrtina je završena.', 'quarter_closed', 409);
-        }
-
-        if ((int) $data['quarter'] !== $state['current_quarter']) {
-            throw ValidationException::withMessages([
-                'quarter' => ['Četvrtina mora biti jednaka trenutnoj (' . $state['current_quarter'] . ').'],
-            ]);
+        if ($error = $this->checkQuarter($state, $data, $group)) {
+            return $error;
         }
 
         // provjere specifične za skupinu događaja
-        return match (self::TYPES[$data['type']]['group']) {
+        return match ($group) {
             'player'  => $this->checkPlayer($state, $data),
             'timeout' => $this->checkTimeout($state, $data),
             'substitution' => $this->checkSubstitution($state, $data),
+            'quarter_end' => null,
         };
+    }
+
+    // Četvrtina u koju se upisuje događaj.
+    // - Otvorena četvrtina: događaj mora biti u trenutnoj četvrtini.
+    // - Završena četvrtina (nakon quarter_end): nova četvrtina počinje prvim događajem
+    //   u četvrtini N+1. Iza 4. četvrtine ili produžetka to je moguće samo ako je rezultat
+    //   izjednačen, inače se utakmica može samo završiti (match_must_finish).
+    private function checkQuarter(array $state, array $data, string $group): ?JsonResponse
+    {
+        $quarter = (int) $data['quarter'];
+        $current = $state['current_quarter'];
+
+        if ($state['quarter_open']) {
+            if ($quarter !== $current) {
+                throw ValidationException::withMessages([
+                    'quarter' => ['Četvrtina mora biti jednaka trenutnoj (' . $current . ').'],
+                ]);
+            }
+
+            return null;
+        }
+
+        if ($group === 'quarter_end' && $quarter === $current + 1) {
+            return $this->error(
+                'Četvrtina ' . $quarter . ' nema nijedan događaj. Upišite barem jedan događaj prije završetka četvrtine.',
+                'quarter_closed',
+                409
+            );
+        }
+
+        if ($group === 'quarter_end' || $quarter === $current) {
+            return $this->error('Četvrtina ' . $current . ' je već završena.', 'quarter_closed', 409);
+        }
+
+        if ($quarter !== $current + 1) {
+            throw ValidationException::withMessages([
+                'quarter' => ['Sljedeća četvrtina je ' . ($current + 1) . '.'],
+            ]);
+        }
+
+        if ($current >= 4 && $state['score']['home'] !== $state['score']['away']) {
+            return $this->error('Rezultat nije izjednačen, utakmica se mora završiti.', 'match_must_finish', 409);
+        }
+
+        return null;
     }
 
     // Skupina 'player': igrač je u sastavu ekipe, nije isključen i na terenu je.

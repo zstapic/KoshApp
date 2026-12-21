@@ -857,4 +857,190 @@ class MatchEventTest extends TestCase
                 ->assertJsonPath('code', 'player_disqualified');
         }
     }
+
+    //------------------------------------kraj četvrtine
+
+    private function quarterEndBody(array $over = []): array
+    {
+        return array_merge([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => 'quarter_end',
+            'quarter' => 1,
+        ], $over);
+    }
+
+    public function test_zapisuje_kraj_cetvrtine_i_zatvara_cetvrtinu(): void
+    {
+        $body = $this->quarterEndBody();
+
+        $this->postJson($this->url(), $body)
+            ->assertCreated()
+            ->assertJsonPath('data.id', $body['id'])
+            ->assertJsonPath('data.type', 'quarter_end')
+            ->assertJsonPath('data.team', null)
+            ->assertJsonPath('data.player_id', null)
+            ->assertJsonPath('data.minute', null)
+            ->assertJsonPath('state.current_quarter', 1)
+            ->assertJsonPath('state.quarter_open', false);
+
+        $this->assertDatabaseHas('aktivnost', [
+            'id_utakmica' => $this->match, 'tip' => 'Zavrsi_cetvrtinu', 'id_selekcija' => null, 'cetvrtina' => 1, 'ponisten' => 0,
+        ]);
+    }
+
+    public function test_ponovljeni_kraj_cetvrtine_ne_stvara_duplikat(): void
+    {
+        $body = $this->quarterEndBody();
+
+        $this->postJson($this->url(), $body)->assertCreated();
+        $this->postJson($this->url(), $body)
+            ->assertOk()
+            ->assertJsonPath('data.id', $body['id']);
+
+        $this->assertDatabaseCount('aktivnost', 1);
+    }
+
+    public function test_kraj_cetvrtine_ne_prima_ekipu_igraca_ni_minutu(): void
+    {
+        $this->postJson($this->url(), $this->quarterEndBody(['team' => 'home']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('team');
+
+        $this->postJson($this->url(), $this->quarterEndBody(['player_id' => $this->home[0]]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('player_id');
+
+        $this->postJson($this->url(), $this->quarterEndBody(['minute' => 5]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('minute');
+
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+
+    public function test_kraj_cetvrtine_se_ne_moze_upisati_dvaput(): void
+    {
+        $this->postJson($this->url(), $this->quarterEndBody())->assertCreated();
+
+        $this->postJson($this->url(), $this->quarterEndBody())
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'quarter_closed');
+
+        $this->assertDatabaseCount('aktivnost', 1);
+    }
+
+    public function test_stanje_oznacava_zavrsene_cetvrtine(): void
+    {
+        $this->postJson($this->url(), $this->body(['type' => 'score_2']))->assertCreated()
+            ->assertJsonPath('state.score_by_quarter.0.is_finished', false);
+
+        $this->postJson($this->url(), $this->quarterEndBody())->assertCreated()
+            ->assertJsonPath('state.score_by_quarter.0.is_finished', true);
+    }
+
+    public function test_prazna_cetvrtina_se_ne_moze_zavrsiti_s_jasnom_porukom(): void
+    {
+        $this->postJson($this->url(), $this->quarterEndBody())->assertCreated();
+
+        $this->postJson($this->url(), $this->quarterEndBody(['quarter' => 2]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'quarter_closed')
+            ->assertJsonPath('message', 'Četvrtina 2 nema nijedan događaj. Upišite barem jedan događaj prije završetka četvrtine.');
+
+        $this->assertDatabaseCount('aktivnost', 1);
+    }
+
+    public function test_kraj_cetvrtine_mora_biti_u_trenutnoj_cetvrtini(): void
+    {
+        $this->postJson($this->url(), $this->quarterEndBody(['quarter' => 2]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('quarter');
+    }
+
+    public function test_prvi_dogadaj_sljedece_cetvrtine_otvara_je(): void
+    {
+        $this->postJson($this->url(), $this->quarterEndBody())->assertCreated();
+
+        $this->postJson($this->url(), $this->body(['quarter' => 2]))
+            ->assertCreated()
+            ->assertJsonPath('data.quarter', 2)
+            ->assertJsonPath('state.current_quarter', 2)
+            ->assertJsonPath('state.quarter_open', true)
+            ->assertJsonPath('state.score_by_quarter.1.quarter', 2);
+
+        // četvrtina 1 je i dalje zatvorena za nove događaje
+        $this->postJson($this->url(), $this->body(['quarter' => 1]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('quarter');
+    }
+
+    public function test_ne_moze_se_preskociti_cetvrtina(): void
+    {
+        $this->postJson($this->url(), $this->quarterEndBody())->assertCreated();
+
+        $this->postJson($this->url(), $this->body(['quarter' => 3]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('quarter');
+    }
+
+    public function test_ekipni_faulovi_se_resetiraju_nakon_kraja_cetvrtine(): void
+    {
+        $this->seedFouls($this->home[0], $this->homeTeam, 1, 3, 'Osobna_P');
+
+        $this->postJson($this->url(), $this->quarterEndBody())
+            ->assertCreated()
+            ->assertJsonPath('state.home.team_fouls_current_quarter', 0);
+
+        // faulovi igrača ostaju zapisani u četvrtini u kojoj su napravljeni
+        $this->postJson($this->url(), $this->body(['type' => 'foul_personal', 'quarter' => 2]))
+            ->assertCreated()
+            ->assertJsonPath('state.home.team_fouls_current_quarter', 1);
+    }
+
+    public function test_timeouti_novog_poluvremena_dostupni_su_odmah_nakon_kraja_cetvrtine(): void
+    {
+        $this->startQuarter(2);
+        foreach ([3, 6] as $minute) {
+            $this->postJson($this->url(), $this->timeoutBody(['quarter' => 2, 'minute' => $minute]))->assertCreated();
+        }
+
+        $this->postJson($this->url(), $this->quarterEndBody(['quarter' => 2]))
+            ->assertCreated()
+            ->assertJsonPath('state.home.timeouts_remaining', 3);
+
+        $this->postJson($this->url(), $this->timeoutBody(['quarter' => 3, 'minute' => 1]))
+            ->assertCreated()
+            ->assertJsonPath('state.home.timeouts_remaining', 2);
+    }
+
+    public function test_nakon_cetvrte_cetvrtine_neizjednaceno_utakmica_se_mora_zavrsiti(): void
+    {
+        $this->startQuarter(4);
+
+        $this->postJson($this->url(), $this->quarterEndBody(['quarter' => 4]))
+            ->assertCreated()
+            ->assertJsonPath('state.can_finish', true);
+
+        $this->postJson($this->url(), $this->body(['quarter' => 5]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'match_must_finish');
+
+        $this->assertDatabaseCount('aktivnost', 2);
+    }
+
+    public function test_nakon_cetvrte_cetvrtine_izjednaceno_pocinje_produzetak(): void
+    {
+        $this->startQuarter(4); // domaćin vodi 2:0
+        $this->postJson($this->url(), $this->body(['quarter' => 4, 'team' => 'away', 'player_id' => $this->away[0]]))
+            ->assertCreated();
+
+        $this->postJson($this->url(), $this->quarterEndBody(['quarter' => 4]))
+            ->assertCreated()
+            ->assertJsonPath('state.can_finish', false);
+
+        $this->postJson($this->url(), $this->body(['quarter' => 5]))
+            ->assertCreated()
+            ->assertJsonPath('state.current_quarter', 5)
+            ->assertJsonPath('state.is_overtime', true)
+            ->assertJsonPath('state.quarter_open', true);
+    }
 }
