@@ -9,6 +9,7 @@ use App\Models\Selekcija;
 use App\Models\Sudac;
 use App\Models\Dvorana;
 use App\Models\KorisnikUlaz;
+use App\Models\IzdanjeLige;
 
 class MatchController extends Controller
 {
@@ -131,28 +132,35 @@ class MatchController extends Controller
         if(!($provjera=Selekcija::where('id', $data['id_host'])->exists())){
             return response()->json([
                 'message' => 'Selekcija domaćina ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 422);
         }
 
         if(!($provjera=Selekcija::where('id', $data['id_guest'])->exists())){
             return response()->json([
                 'message' => 'Selekcija gosta ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
+            ], 422);
+        }
+
+        if(!($provjera=IzdanjeLige::where('id', $data['id_league'])->exists())){
+            return response()->json([
+                'message' => 'Izdanje lige ne postoji u bazi podataka.',
+                'code' => 'validation_error',
             ], 422);
         }
 
         if(!($provjera=Dvorana::where('id', $data['id_hall'])->exists())){
             return response()->json([
                 'message' => 'Ta dvorana ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 422);
         }
 
         if(!($provjera=KorisnikUlaz::where('id', $data['id_scribber'])->exists())){
             return response()->json([
                 'message' => 'Taj zapisničar ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 422);
         }
         else{
@@ -160,45 +168,47 @@ class MatchController extends Controller
             if($provjeraZ[0]['uloga']!="Zapisnicar"){
                     return response()->json([
                     'message' => 'Taj korisnik nije zapisničar.',
-                    'code' => 'validation error',
-                ], 409);
+                    'code' => 'validation_error',
+                ], 422);
             }
         }
         
         if(!($provjera=Sudac::where('id', $data['id_referee'])->exists())){
             return response()->json([
                 'message' => 'Glavni sudac ne postoji u bazi podataka.',
-                'code' => 'validation error',
-            ], 409);
+                'code' => 'validation_error',
+            ], 422);
         }
+
+        $data += ['id_umpire1' => null, 'id_umpire2' => null, 'extra_scribber' => null, 'time_keeper' => null, 'operater_24s' => null];
 
         if($data['id_umpire1']!=null && !($provjera=Sudac::where('id', $data['id_umpire1'])->exists())){
             return response()->json([
                 'message' => 'Pomoćni sudac 1 ne postoji u bazi podataka.',
-                'code' => 'validation error',
-            ], 409);
+                'code' => 'validation_error',
+            ], 422);
         }
 
         if($data['id_umpire2']!=null && !($provjera=Sudac::where('id', $data['id_umpire2'])->exists())){
             return response()->json([
                 'message' => 'Pomoćni sudac 2 ne postoji u bazi podataka.',
-                'code' => 'validation error',
-            ], 409);
+                'code' => 'validation_error',
+            ], 422);
         }
 
 
         if($provjera=Utakmica::where('broj_utakmice', $data['match_number'])->exists()){
             return response()->json([
                 'message' => 'Utakmica sa tim brojem utakmice već postoji.',
-                'code' => 'validation error',
-            ], 409);
+                'code' => 'validation_error',
+            ], 422);
         }
 
         if($data['id_host']==$data['id_guest']){
             return response()->json([
                 'message' => 'Selekcija domaćina i Selekcija gosta ne smiju biti identične.',
-                'code' => 'validation error',
-            ], 409);
+                'code' => 'validation_error',
+            ], 422);
         }
 
         $selekD = Selekcija::where('id',$data['id_host'])->get();
@@ -207,7 +217,7 @@ class MatchController extends Controller
         if($selekD[0]['id_kategorija']!=$selekG[0]['id_kategorija']){
             return response()->json([
                 'message' => 'Selekcija domaćina i Selekcija gosta moraju biti u istoj kategoriji.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 409);
         }
 
@@ -215,7 +225,7 @@ class MatchController extends Controller
         && $data['id_umpire2']!=null && $data['id_umpire1']!=null)){
             return response()->json([
                 'message' => 'Jedan sudac ne smije biti na više pozicija.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 409);
         }
 
@@ -231,12 +241,12 @@ class MatchController extends Controller
             'datum_vrijeme'=> $data['date'],
             'id_dvorana'=> $data['id_hall'],
             'id_glavni_sudac'=> $data['id_referee'],
-            'id_sudac_1'=> $data['id_umpire1'],
-            'id_sudac_2'=> $data['id_umpire2'],
+            'id_sudac_1'=> $data['id_umpire1'] ?? null,
+            'id_sudac_2'=> $data['id_umpire2'] ?? null,
             'id_zapisnicar'=> $data['id_scribber'],
-            'pomocni_zapisnicar'=> $data['extra_scribber'],
-            'mjeritelj_vremena'=> $data['time_keeper'],
-            'operater_24s'=> $data['operater_24s'],
+            'pomocni_zapisnicar'=> $data['extra_scribber'] ?? null,
+            'mjeritelj_vremena'=> $data['time_keeper'] ?? null,
+            'operater_24s'=> $data['operater_24s'] ?? null,
             'status'=> 'Zakazana',
             'pocetak'=> NULL,
             'id_token_pokretanja'=> NULL,
@@ -349,28 +359,35 @@ class MatchController extends Controller
         if(!($provjera=Selekcija::where('id', $data['id_host'])->exists())){
             return response()->json([
                 'message' => 'Selekcija domaćina ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 422);
         }
 
         if(!($provjera=Selekcija::where('id', $data['id_guest'])->exists())){
             return response()->json([
                 'message' => 'Selekcija gosta ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
+            ], 422);
+        }
+
+        if(!($provjera=IzdanjeLige::where('id', $data['id_league'])->exists())){
+            return response()->json([
+                'message' => 'Izdanje lige ne postoji u bazi podataka.',
+                'code' => 'validation_error',
             ], 422);
         }
 
         if(!($provjera=Dvorana::where('id', $data['id_hall'])->exists())){
             return response()->json([
                 'message' => 'Ta dvorana ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 422);
         }
 
         if(!($provjera=KorisnikUlaz::where('id', $data['id_scribber'])->exists())){
             return response()->json([
                 'message' => 'Taj zapisničar ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 422);
         }
         else{
@@ -378,29 +395,29 @@ class MatchController extends Controller
             if($provjeraZ[0]['uloga']!="Zapisnicar"){
                     return response()->json([
                     'message' => 'Taj korisnik nije zapisničar.',
-                    'code' => 'validation error',
-                ], 409);
+                    'code' => 'validation_error',
+                ], 422);
             }
         }
         
         if(!($provjera=Sudac::where('id', $data['id_referee'])->exists())){
             return response()->json([
                 'message' => 'Glavni sudac ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 409);
         }
 
         if($data['id_umpire1']!=null && !($provjera=Sudac::where('id', $data['id_umpire1'])->exists())){
             return response()->json([
                 'message' => 'Pomoćni sudac 1 ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 409);
         }
 
         if($data['id_umpire2']!=null && !($provjera=Sudac::where('id', $data['id_umpire2'])->exists())){
             return response()->json([
                 'message' => 'Pomoćni sudac 2 ne postoji u bazi podataka.',
-                'code' => 'validation error',
+                'code' => 'validation_error',
             ], 409);
         }
 
@@ -409,8 +426,8 @@ class MatchController extends Controller
             if($id!=$provjera[0]['id']){
                 return response()->json([
                     'message' => 'Već postoji utakmica sa tim brojem utakmice.',
-                    'code' => 'validation error',
-                ], 409);
+                    'code' => 'validation_error',
+                ], 422);
             }
         }
         
@@ -418,8 +435,8 @@ class MatchController extends Controller
         if($data['id_host']==$data['id_guest']){
             return response()->json([
                 'message' => 'Selekcija domaćina i Selekcija gosta ne smiju biti identične.',
-                'code' => 'validation error',
-            ], 409);
+                'code' => 'validation_error',
+            ], 422);
         }
 
         $selekD = Selekcija::where('id',$data['id_host'])->get();
@@ -428,8 +445,8 @@ class MatchController extends Controller
         if($selekD[0]['id_kategorija']!=$selekG[0]['id_kategorija']){
             return response()->json([
                 'message' => 'Selekcija domaćina i Selekcija gosta moraju biti u istoj kategoriji.',
-                'code' => 'validation error',
-            ], 409);
+                'code' => 'validation_error',
+            ], 422);
         }
 
         $utakmica->update([
@@ -441,12 +458,12 @@ class MatchController extends Controller
             'datum_vrijeme'=> $data['date'],
             'id_dvorana'=> $data['id_hall'],
             'id_glavni_sudac'=> $data['id_referee'],
-            'id_sudac_1'=> $data['id_umpire1'],
-            'id_sudac_2'=> $data['id_umpire2'],
+            'id_sudac_1'=> $data['id_umpire1'] ?? null,
+            'id_sudac_2'=> $data['id_umpire2'] ?? null,
             'id_zapisnicar'=> $data['id_scribber'],
-            'pomocni_zapisnicar'=> $data['extra_scribber'],
-            'mjeritelj_vremena'=> $data['time_keeper'],
-            'operater_24s'=> $data['operater_24s'],
+            'pomocni_zapisnicar'=> $data['extra_scribber'] ?? null,
+            'mjeritelj_vremena'=> $data['time_keeper'] ?? null,
+            'operater_24s'=> $data['operater_24s'] ?? null,
         ]); 
        
         return response()->json([
