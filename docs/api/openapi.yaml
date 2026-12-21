@@ -311,7 +311,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /users/{role}:
+  /users/roles/{role}:
     parameters:
       - $ref: '#/components/parameters/role'
     get:
