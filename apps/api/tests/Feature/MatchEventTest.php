@@ -436,6 +436,204 @@ class MatchEventTest extends TestCase
             ->assertJsonPath('code', 'match_not_in_progress');
     }
 
+    // ------------------------------------------------------------ zamjena
+
+    private function subBody(array $over = []): array
+    {
+        return array_merge([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => 'substitution',
+            'team' => 'home',
+            'player_id' => $this->home[5],       // s klupe
+            'player_out_id' => $this->home[0],   // s terena
+            'quarter' => 1,
+        ], $over);
+    }
+
+    private function onCourt(array $state, string $team): array
+    {
+        return collect($state[$team]['players'])->where('on_court', true)->pluck('player_id')->all();
+    }
+
+    // isključuje igrača (D faul) izravno u bazi
+    private function disqualify(int $player, int $team): void
+    {
+        DB::table('aktivnost')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'redni_broj' => (int) DB::table('aktivnost')->where('id_utakmica', $this->match)->max('redni_broj') + 1,
+            'id_utakmica' => $this->match, 'tip' => 'Diskvalifikacijska_D', 'id_igrac' => $player,
+            'id_selekcija' => $team, 'cetvrtina' => 1, 'kreirano' => now(), 'ponisten' => false,
+        ]);
+    }
+
+    public function test_zapisuje_zamjenu_i_mijenja_igrace_na_terenu(): void
+    {
+        $body = $this->subBody();
+
+        $response = $this->postJson($this->url(), $body)
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'substitution')
+            ->assertJsonPath('data.team', 'home')
+            ->assertJsonPath('data.player_id', $this->home[5])
+            ->assertJsonPath('data.player_out_id', $this->home[0])
+            ->assertJsonPath('data.minute', null);
+
+        $onCourt = $this->onCourt($response->json('state'), 'home');
+        $this->assertCount(5, $onCourt);
+        $this->assertContains($this->home[5], $onCourt);
+        $this->assertNotContains($this->home[0], $onCourt);
+
+        // druga ekipa je nepromijenjena
+        $this->assertCount(5, $this->onCourt($response->json('state'), 'away'));
+
+        $this->assertDatabaseHas('aktivnost', [
+            'id' => $body['id'], 'tip' => 'Zamjena', 'id_igrac' => $this->home[5],
+            'id_igrac_izlazi' => $this->home[0], 'id_selekcija' => $this->homeTeam,
+        ]);
+    }
+
+    public function test_ponovljena_zamjena_vraca_postojecu_bez_duplikata(): void
+    {
+        $body = $this->subBody();
+
+        $this->postJson($this->url(), $body)->assertCreated();
+        $this->postJson($this->url(), $body)->assertOk()->assertJsonPath('data.id', $body['id']);
+
+        $this->assertDatabaseCount('aktivnost', 1);
+    }
+
+    public function test_isti_id_zamjene_s_drugim_igracem_je_konflikt(): void
+    {
+        $body = $this->subBody();
+
+        $this->postJson($this->url(), $body)->assertCreated();
+        $this->postJson($this->url(), array_merge($body, ['player_out_id' => $this->home[1]]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'event_id_conflict');
+    }
+
+    public function test_igrac_koji_je_izasao_moze_se_vratiti(): void
+    {
+        $this->postJson($this->url(), $this->subBody())->assertCreated();
+
+        $this->postJson($this->url(), $this->subBody(['player_id' => $this->home[0], 'player_out_id' => $this->home[5]]))
+            ->assertCreated()
+            ->assertJsonPath('data.sequence', 2);
+    }
+
+    public function test_igrac_koji_ulazi_ne_smije_biti_vec_na_terenu(): void
+    {
+        $this->postJson($this->url(), $this->subBody(['player_id' => $this->home[1]]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'player_already_on_court');
+    }
+
+    public function test_igrac_koji_izlazi_mora_biti_na_terenu(): void
+    {
+        // home[0] je isključen pa nije na terenu, a navodi se kao igrač koji izlazi
+        $this->disqualify($this->home[0], $this->homeTeam);
+
+        $this->postJson($this->url(), $this->subBody())
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'player_not_on_court');
+    }
+
+    public function test_iskljuceni_igrac_ne_moze_uci(): void
+    {
+        $this->disqualify($this->home[5], $this->homeTeam);
+
+        $this->postJson($this->url(), $this->subBody())
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'player_disqualified');
+    }
+
+    public function test_bez_igraca_koji_izlazi_zamjena_nije_dopustena_kad_je_na_terenu_5(): void
+    {
+        $this->postJson($this->url(), array_diff_key($this->subBody(), ['player_out_id' => 1]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('player_out_id');
+
+        $this->postJson($this->url(), $this->subBody(['player_out_id' => null]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('player_out_id');
+
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+
+    public function test_nakon_iskljucenja_igrac_moze_uci_bez_igraca_koji_izlazi(): void
+    {
+        // domaćin ima 4 na terenu nakon isključenja
+        $this->disqualify($this->home[0], $this->homeTeam);
+
+        $response = $this->postJson($this->url(), array_diff_key($this->subBody(), ['player_out_id' => 1]))
+            ->assertCreated()
+            ->assertJsonPath('data.player_out_id', null);
+
+        $onCourt = $this->onCourt($response->json('state'), 'home');
+        $this->assertCount(5, $onCourt);
+        $this->assertContains($this->home[5], $onCourt);
+        $this->assertNotContains($this->home[0], $onCourt);
+    }
+
+    public function test_zamjena_s_manje_od_5_na_terenu_dopusta_i_igraca_koji_izlazi(): void
+    {
+        $this->disqualify($this->home[0], $this->homeTeam);
+
+        $this->postJson($this->url(), $this->subBody(['player_out_id' => $this->home[1]]))
+            ->assertCreated();
+    }
+
+    public function test_igrac_iz_druge_ekipe_je_neispravan_u_zamjeni(): void
+    {
+        $this->postJson($this->url(), $this->subBody(['player_id' => $this->away[5]]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('player_id');
+
+        $this->postJson($this->url(), $this->subBody(['player_out_id' => $this->away[0]]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('player_out_id');
+    }
+
+    public function test_igrac_ne_moze_zamijeniti_samog_sebe(): void
+    {
+        $this->postJson($this->url(), $this->subBody(['player_id' => $this->home[0], 'player_out_id' => $this->home[0]]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('player_out_id');
+    }
+
+    public function test_zamjena_validacija_polja(): void
+    {
+        $this->postJson($this->url(), $this->subBody(['minute' => 3]))->assertJsonValidationErrors('minute');
+        $this->postJson($this->url(), $this->subBody(['coach_id' => 1]))->assertJsonValidationErrors('coach_id');
+        $this->postJson($this->url(), array_diff_key($this->subBody(), ['player_id' => 1]))->assertJsonValidationErrors('player_id');
+        $this->postJson($this->url(), array_diff_key($this->subBody(), ['team' => 1]))->assertJsonValidationErrors('team');
+
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+
+    public function test_zamjena_nije_moguca_nakon_kraja_cetvrtine(): void
+    {
+        DB::table('aktivnost')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(), 'redni_broj' => 1, 'id_utakmica' => $this->match,
+            'tip' => 'Zavrsi_cetvrtinu', 'cetvrtina' => 1, 'kreirano' => now(), 'ponisten' => false,
+        ]);
+
+        $this->postJson($this->url(), $this->subBody())
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'quarter_closed');
+    }
+
+    public function test_zamijenjeni_igrac_ne_moze_zabiljeziti_kos_a_novi_moze(): void
+    {
+        $this->postJson($this->url(), $this->subBody())->assertCreated();
+
+        $this->postJson($this->url(), $this->body(['player_id' => $this->home[0]]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'player_not_on_court');
+
+        $this->postJson($this->url(), $this->body(['player_id' => $this->home[5]]))->assertCreated();
+    }
+
     // ------------------------------------------------------------ pristup
 
     public function test_nepostojeca_utakmica_je_404(): void
