@@ -86,7 +86,7 @@ Route::delete('/club-teams/{club_team}/rosters/{season}/players/{player}', [Rost
 Route::get('/users', [UserController::class, 'index']);
 Route::post('/users', [UserController::class, 'store']);
 Route::get('/users/{user}', [UserController::class, 'show'])->whereNumber('user');
-Route::get('/users/{user}', [UserController::class, 'getByRole']);
+Route::get('/users/roles/{user}', [UserController::class, 'getByRole']);
 Route::put('/users/{user}', [UserController::class, 'update']);
 Route::delete('/users/{user}', [UserController::class, 'destroy']);
 
