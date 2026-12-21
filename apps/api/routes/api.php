@@ -106,3 +106,5 @@ Route::get('/leagueSeason', [LeagueSeasonController::class, 'index']);
 Route::middleware('auth:sanctum')->get('/matches/{match}/state', [MatchStateController::class, 'show']);
 
 Route::middleware('auth:sanctum')->post('/matches/{match}/events', [MatchEventController::class, 'store']);
+
+Route::middleware('auth:sanctum')->post('/matches/{match}/events/{event}/undo', [MatchEventController::class, 'undo']);
