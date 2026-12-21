@@ -8,7 +8,15 @@ data class MatchUiState(
     val quarterOpen: Boolean = true,   // false nakon kraja četvrtine, dok sljedeća ne počne
     val canFinish: Boolean = false,    // nakon 4. četvrtine / produžetka, rezultat nije izjednačen
     val quarterScores: List<QuarterScoreUi> = emptyList(),
-    val baskets: List<BasketUi> = emptyList()   // tijek rezultata
+    val baskets: List<BasketUi> = emptyList(),   // tijek rezultata
+    val lastEvent: LastEventUi? = null           // zadnji neponišteni događaj, samo njega je moguće poništiti
+)
+
+// Zadnji događaj za gumb "Poništi": vrsta i broj dresa igrača (ako ga ima)
+data class LastEventUi(
+    val id: String,
+    val type: String,
+    val playerNumber: Int?
 )
 
 data class TeamUi(

@@ -18,4 +18,10 @@ interface MatchStateApiService {
         @Path("id") id: Int,
         @Body body: MatchEventRequest
     ): MatchEventResponse
+
+    @POST("api/matches/{id}/events/{eventId}/undo")
+    suspend fun undoEvent(
+        @Path("id") id: Int,
+        @Path("eventId") eventId: String
+    ): MatchEventResponse
 }

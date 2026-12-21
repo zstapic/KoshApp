@@ -45,6 +45,10 @@ class MatchViewModel(
     private val _confirmEndQuarter = MutableStateFlow(false)
     val confirmEndQuarter: StateFlow<Boolean> = _confirmEndQuarter.asStateFlow()
 
+    // popup "Poništiti zadnji događaj?"
+    private val _confirmUndo = MutableStateFlow(false)
+    val confirmUndo: StateFlow<Boolean> = _confirmUndo.asStateFlow()
+
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
 
@@ -65,6 +69,7 @@ class MatchViewModel(
         _timeoutTeam.value = null
         _substitution.value = null
         _confirmEndQuarter.value = false
+        _confirmUndo.value = false
         viewModelScope.launch {
             repository.getMatchState(matchId)
                 .onSuccess { _uiState.value = MatchScreenState.Success(it.toUi()) }
@@ -168,6 +173,40 @@ class MatchViewModel(
         _uiState.value = MatchScreenState.Success(
             match.copy(quarter = next, isOvertime = next > 4, quarterOpen = true)
         )
+    }
+
+    // Dodir na gumb "Poništi" otvara potvrdu. Poništava se samo zadnji događaj.
+    fun onUndoClick() {
+        val current = _uiState.value as? MatchScreenState.Success ?: return
+        if (current.match.lastEvent == null || _sending.value) return
+        _error.value = null
+        _confirmUndo.value = true
+    }
+
+    fun clearUndoConfirm() {
+        _error.value = null
+        _confirmUndo.value = false
+    }
+
+    // Potvrda (DA): poslužitelj poništava točno taj događaj (id), pa ponovljeni zahtjev
+    // ne može poništiti i sljedeći događaj.
+    fun onUndoConfirm() {
+        val current = _uiState.value as? MatchScreenState.Success ?: return
+        val event = current.match.lastEvent ?: return
+        if (_sending.value) return
+
+        _sending.value = true
+        viewModelScope.launch {
+            repository.undoEvent(matchId, event.id)
+                .onSuccess {
+                    _confirmUndo.value = false
+                    _uiState.value = MatchScreenState.Success(it.toUi())
+                }
+                .onFailure { e ->
+                    _error.value = EventError(if (e is EventRejectedException) e.serverMessage else null)
+                }
+            _sending.value = false
+        }
     }
 
     // Dok je četvrtina završena, ne otvaraju se popupi za nove događaje.

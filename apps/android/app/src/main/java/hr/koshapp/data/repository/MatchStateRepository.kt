@@ -47,6 +47,20 @@ class MatchStateRepository(
             }
         }
 
+    // Poništava zadnji događaj; vraća novo stanje utakmice.
+    suspend fun undoEvent(matchId: Int, eventId: String): Result<MatchStateDto> =
+        withContext(ioDispatcher) {
+            try {
+                Result.success(api.undoEvent(matchId, eventId).state)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                Result.failure(EventRejectedException(e.code(), readMessage(e)))
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
     // Poruku pokazujemo samo za pravila igre (409) i neispravan unos (422).
     private fun readMessage(e: HttpException): String? {
         if (e.code() != 409 && e.code() != 422) return null
