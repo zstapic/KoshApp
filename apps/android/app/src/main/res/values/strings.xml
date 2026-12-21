@@ -50,6 +50,13 @@
     <string name="match_hcc_short">HCC</string>
     <string name="match_current_quarter">Trenutna četvrtina: %1$s</string>
     <string name="match_end_quarter">Završi četvrtinu</string>
+    <string name="match_end_quarter_confirm">Jeste li sigurni da želite završiti četvrtinu %1$s?</string>
+    <string name="match_yes">DA</string>
+    <string name="match_no">NE</string>
+    <string name="match_quarter_ended">Četvrtina %1$s je završena</string>
+    <string name="match_start_quarter">Počni %1$d. četvrtinu</string>
+    <string name="match_start_overtime">Počni produžetak</string>
+    <string name="match_can_finish">Rezultat nije izjednačen, utakmica se može završiti</string>
     <string name="match_head_coach">Trener</string>
     <string name="match_assistant_coach">Pom. tr.</string>
 

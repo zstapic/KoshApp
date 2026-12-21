@@ -41,6 +41,10 @@ class MatchViewModel(
     private val _substitution = MutableStateFlow<SubstitutionDraft?>(null)
     val substitution: StateFlow<SubstitutionDraft?> = _substitution.asStateFlow()
 
+    // popup "Jeste li sigurni da želite završiti četvrtinu?"
+    private val _confirmEndQuarter = MutableStateFlow(false)
+    val confirmEndQuarter: StateFlow<Boolean> = _confirmEndQuarter.asStateFlow()
+
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
 
@@ -60,6 +64,7 @@ class MatchViewModel(
         _selected.value = null
         _timeoutTeam.value = null
         _substitution.value = null
+        _confirmEndQuarter.value = false
         viewModelScope.launch {
             repository.getMatchState(matchId)
                 .onSuccess { _uiState.value = MatchScreenState.Success(it.toUi()) }
@@ -69,6 +74,7 @@ class MatchViewModel(
 
     // Dodir na igrača otvara popup za tog igrača.
     fun onPlayerClick(side: TeamSide, playerId: Int) {
+        if (!isQuarterOpen()) return
         _error.value = null
         _selected.value = SelectedPlayer(side, playerId)
     }
@@ -81,6 +87,7 @@ class MatchViewModel(
 
     // Dodir na slobodno polje timeouta otvara popup za izbor minute.
     fun onTimeoutClick(side: TeamSide) {
+        if (!isQuarterOpen()) return
         _error.value = null
         _timeoutTeam.value = side
     }
@@ -92,6 +99,7 @@ class MatchViewModel(
 
     // Dodir na "Zamjena" otvara popup za zamjenu u toj ekipi.
     fun onSubstitutionClick(side: TeamSide) {
+        if (!isQuarterOpen()) return
         _error.value = null
         _substitution.value = SubstitutionDraft(side)
     }
@@ -131,6 +139,41 @@ class MatchViewModel(
         val player = _selected.value ?: return
         send(type, player.side, playerId = player.playerId)
     }
+
+    // Dodir na "Završi četvrtinu" otvara potvrdu, da se ne stisne slučajno.
+    fun onEndQuarterClick() {
+        if (!isQuarterOpen()) return
+        _error.value = null
+        _confirmEndQuarter.value = true
+    }
+
+    fun clearEndQuarterConfirm() {
+        _error.value = null
+        _confirmEndQuarter.value = false
+    }
+
+    // Potvrda (DA): događaj kraja četvrtine nema ekipu ni igrača.
+    fun onEndQuarterConfirm() {
+        send("quarter_end", null)
+    }
+
+    // Početak sljedeće četvrtine. Poslužitelj je otvara prvim događajem u njoj,
+    // pa se ovdje samo prebacuje prikaz na četvrtinu N+1 (ekipni faulovi su već 0).
+    fun onStartNextQuarter() {
+        val current = _uiState.value as? MatchScreenState.Success ?: return
+        val match = current.match
+        if (match.quarterOpen || match.canFinish) return
+        val next = match.quarter + 1
+        _error.value = null
+        _uiState.value = MatchScreenState.Success(
+            match.copy(quarter = next, isOvertime = next > 4, quarterOpen = true)
+        )
+    }
+
+    // Dok je četvrtina završena, ne otvaraju se popupi za nove događaje.
+    private fun isQuarterOpen(): Boolean =
+        (_uiState.value as? MatchScreenState.Success)?.match?.quarterOpen == true
+
     // Timeout odabrane ekipe u odabranoj minuti.
     fun onTimeout(minute: Int) {
         val side = _timeoutTeam.value ?: return
@@ -140,7 +183,7 @@ class MatchViewModel(
     // Zajednički put za sve vrste događaja: nova vrsta je samo drugačiji type i polja.
     private fun send(
         type: String,
-        side: TeamSide,
+        side: TeamSide?,
         playerId: Int? = null,
         playerOutId: Int? = null,
         minute: Int? = null
@@ -150,7 +193,11 @@ class MatchViewModel(
 
         val body = EventBody(
             type = type,
-            team = if (side == TeamSide.Home) "home" else "away",
+            team = when (side) {
+                TeamSide.Home -> "home"
+                TeamSide.Away -> "away"
+                null -> null   // kraj četvrtine nema ekipu
+            },
             playerId = playerId,
             playerOutId = playerOutId,
             minute = minute,
@@ -181,6 +228,7 @@ class MatchViewModel(
                     _selected.value = null
                     _timeoutTeam.value = null
                     _substitution.value = null
+                    _confirmEndQuarter.value = false
                     _uiState.value = MatchScreenState.Success(it.toUi())
                 }
                 .onFailure { e ->
@@ -202,7 +250,7 @@ class MatchViewModel(
 
     private data class EventBody(
         val type: String,
-        val team: String,
+        val team: String?,
         val playerId: Int?,
         val playerOutId: Int?,
         val minute: Int?,
