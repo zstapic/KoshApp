@@ -313,7 +313,7 @@ paths:
           $ref: '#/components/responses/NotFound'
   /users/{role}:
     parameters:
-      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/role'
     get:
       tags: [Users]
       operationId: getUsersByRole
@@ -323,11 +323,11 @@ paths:
       x-roles: [admin]
       responses:
         '200':
-          description: Zapisničar
+          description: Popis korisnika
           content:
             application/json:
               schema:
-                type: object
+                type: array
                 required: [data]
                 properties:
                   data:
