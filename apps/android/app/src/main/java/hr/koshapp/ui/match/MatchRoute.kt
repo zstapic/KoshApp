@@ -30,6 +30,7 @@ fun MatchRoute(
     val sending by viewModel.sending.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val timeoutTeam by viewModel.timeoutTeam.collectAsStateWithLifecycle()
+    val substitution by viewModel.substitution.collectAsStateWithLifecycle()
     val defaultError = stringResource(R.string.match_event_error)
 
     when (val s = state) {
@@ -63,6 +64,12 @@ fun MatchRoute(
             onTimeoutClick = viewModel::onTimeoutClick,
             onTimeout = viewModel::onTimeout,
             onDismissTimeout = viewModel::clearTimeoutPicker,
+            substitution = substitution,
+            onSubstitutionClick = viewModel::onSubstitutionClick,
+            onSubstitutionOut = viewModel::onSubstitutionOut,
+            onSubstitutionIn = viewModel::onSubstitutionIn,
+            onSubstitutionConfirm = viewModel::onSubstitutionConfirm,
+            onDismissSubstitution = viewModel::clearSubstitution,
             errorText = error?.let { it.text ?: defaultError }
         )
     }
