@@ -12,6 +12,8 @@ fun MatchStateDto.toUi() = MatchUiState(
     awayTeam = away.toUi(),
     quarter = currentQuarter,
     isOvertime = isOvertime,
+    quarterOpen = quarterOpen,
+    canFinish = canFinish,
     quarterScores = scoreByQuarter.orEmpty().map { it.toUi() },
     baskets = runningScore.orEmpty().mapNotNull { it.toUi() }
 )

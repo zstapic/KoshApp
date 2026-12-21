@@ -35,6 +35,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -42,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -107,6 +113,11 @@ fun MatchContent(
     onSubstitutionIn: (Int) -> Unit = {},
     onSubstitutionConfirm: () -> Unit = {},
     onDismissSubstitution: () -> Unit = {},
+    confirmEndQuarter: Boolean = false,
+    onEndQuarterClick: () -> Unit = {},
+    onEndQuarterConfirm: () -> Unit = {},
+    onDismissEndQuarter: () -> Unit = {},
+    onStartNextQuarter: () -> Unit = {},
     errorText: String? = null
 ) {
     val quarterLabel = if (state.isOvertime) "OT" else "Q${state.quarter}"
@@ -150,8 +161,11 @@ fun MatchContent(
                         SidePanel(
                             state = state,
                             quarterLabel = quarterLabel,
+                            sending = sending,
                             onTimeoutClick = onTimeoutClick,
                             onRunningScoreClick = { showRunningScore = true },
+                            onEndQuarter = onEndQuarterClick,
+                            onStartNextQuarter = onStartNextQuarter,
                             modifier = Modifier
                                 .weight(0.32f)
                                 .fillMaxHeight()
@@ -184,6 +198,16 @@ fun MatchContent(
                     onIn = onSubstitutionIn,
                     onConfirm = onSubstitutionConfirm,
                     onDismiss = onDismissSubstitution
+                )
+            }
+
+            if (confirmEndQuarter) {
+                EndQuarterDialog(
+                    quarterLabel = quarterLabel,
+                    sending = sending,
+                    errorText = errorText,
+                    onConfirm = onEndQuarterConfirm,
+                    onDismiss = onDismissEndQuarter
                 )
             }
 
@@ -474,6 +498,88 @@ private fun SubstitutionColumn(
                     selected = selectedId == p.id,
                     onClick = { onClick(p.id) }
                 )
+            }
+        }
+    }
+}
+
+// ---------- Popup za potvrdu kraja četvrtine ----------
+
+@Composable
+private fun EndQuarterDialog(
+    quarterLabel: String,
+    sending: Boolean,
+    errorText: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalMatchPalette.current
+    BackHandler(onBack = onDismiss)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = c.panel,
+            contentColor = c.text,
+            modifier = Modifier
+                .width(460.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+        ) {
+            ProvideTextStyle(TextStyle(fontFamily = InterFamily)) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.match_end_quarter_confirm, quarterLabel),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        GrayButton(
+                            text = stringResource(R.string.match_yes),
+                            container = Color(0xFFA5D6A7),   // blaga zelena
+                            onClick = onConfirm,
+                            enabled = !sending,
+                            border = BorderStroke(2.dp, c.line),
+                            fontSize = 24.sp,
+                            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp)
+                        )
+                        GrayButton(
+                            text = stringResource(R.string.match_no),
+                            container = Color(0xFFEF9A9A),   // blaga crvena
+                            onClick = onDismiss,
+                            border = BorderStroke(2.dp, c.line),
+                            fontSize = 24.sp,
+                            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp)
+                        )
+                    }
+                    if (errorText != null) {
+                        Text(
+                            text = errorText,
+                            color = Color(0xFFD32F2F),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 16.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -889,8 +995,11 @@ private fun BenchPanel(
 private fun SidePanel(
     state: MatchUiState,
     quarterLabel: String,
+    sending: Boolean,
     onTimeoutClick: (TeamSide) -> Unit,
     onRunningScoreClick: () -> Unit,
+    onEndQuarter: () -> Unit,
+    onStartNextQuarter: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = LocalMatchPalette.current
@@ -979,18 +1088,57 @@ private fun SidePanel(
 
         // četvrtina
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = stringResource(R.string.match_current_quarter, quarterLabel),
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 10.dp)
-            )
-            GrayButton(
-                text = stringResource(R.string.match_end_quarter),
-                container = c.buttonAlt,
-                fontSize = 22.sp,
-                contentPadding = PaddingValues(horizontal = 26.dp, vertical = 10.dp)
-            )
+            if (state.quarterOpen) {
+                Text(
+                    text = stringResource(R.string.match_current_quarter, quarterLabel),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                GrayButton(
+                    text = stringResource(R.string.match_end_quarter),
+                    container = c.buttonAlt,
+                    fontSize = 22.sp,
+                    contentPadding = PaddingValues(horizontal = 26.dp, vertical = 10.dp),
+                    enabled = !sending,
+                    onClick = onEndQuarter
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.match_quarter_ended, quarterLabel),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                if (state.canFinish) {
+                    Text(
+                        text = stringResource(R.string.match_can_finish),
+                        fontSize = 20.sp,
+                        textAlign = TextAlign.Center
+                    )
+                } else {
+                    // blago pulsiranje i narančasta boja, da se ne zaboravi započeti sljedeću četvrtinu
+                    val pulse by rememberInfiniteTransition(label = "startQuarterPulse").animateFloat(
+                        initialValue = 1f,
+                        targetValue = 1.07f,
+                        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+                        label = "startQuarterScale"
+                    )
+                    GrayButton(
+                        text = if (state.quarter >= 4) {
+                            stringResource(R.string.match_start_overtime)
+                        } else {
+                            stringResource(R.string.match_start_quarter, state.quarter + 1)
+                        },
+                        modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse },
+                        container = Color(0xFFFFB74D),
+                        fontSize = 22.sp,
+                        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 10.dp),
+                        onClick = onStartNextQuarter
+                    )
+                }
+            }
         }
     }
 }

@@ -9,6 +9,8 @@ data class MatchStateDto(
     val status: String?,
     @SerializedName("current_quarter") val currentQuarter: Int,
     @SerializedName("is_overtime") val isOvertime: Boolean,
+    @SerializedName("quarter_open") val quarterOpen: Boolean,
+    @SerializedName("can_finish") val canFinish: Boolean,
     val home: TeamStateDto,
     val away: TeamStateDto,
     // null ako ih poslužitelj ne pošalje
