@@ -26,7 +26,7 @@ export class Users {
   }
 
   getAllByRole(role:string): Observable<{ data: User[] }> {
-    return this.http.get<{ data: User[] }>(`/api/users/role/${role}`);
+    return this.http.get<{ data: User[] }>(`/api/users/roles/${role}`);
   }
 
   getOne(id: number): Observable<{ data: User }> {
