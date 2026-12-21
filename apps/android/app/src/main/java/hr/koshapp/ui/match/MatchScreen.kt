@@ -280,6 +280,9 @@ private fun PlayerActionDialog(
                         ) {
                             listOf(
                                 "foul_personal" to R.string.foul_personal,
+                                "foul_technical" to R.string.foul_technical,
+                                "foul_unsportsmanlike" to R.string.foul_unsportsmanlike,
+                                "foul_disqualifying" to R.string.foul_disqualifying
                             ).forEach { (type, label) ->
                                 GrayButton(
                                     text = stringResource(label),
