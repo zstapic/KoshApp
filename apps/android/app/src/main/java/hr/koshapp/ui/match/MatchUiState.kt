@@ -4,7 +4,9 @@ data class MatchUiState(
     val homeTeam: TeamUi,
     val awayTeam: TeamUi,
     val quarter: Int,
-    val isOvertime: Boolean = false
+    val isOvertime: Boolean = false,
+    val quarterScores: List<QuarterScoreUi> = emptyList(),
+    val baskets: List<BasketUi> = emptyList()   // tijek rezultata
 )
 
 data class TeamUi(

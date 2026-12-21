@@ -3,14 +3,43 @@ package hr.koshapp.ui.match
 import hr.koshapp.data.model.CoachStateDto
 import hr.koshapp.data.model.MatchStateDto
 import hr.koshapp.data.model.PlayerStateDto
+import hr.koshapp.data.model.QuarterScoreDto
+import hr.koshapp.data.model.RunningScoreDto
 import hr.koshapp.data.model.TeamStateDto
 
 fun MatchStateDto.toUi() = MatchUiState(
     homeTeam = home.toUi(),
     awayTeam = away.toUi(),
     quarter = currentQuarter,
-    isOvertime = isOvertime
+    isOvertime = isOvertime,
+    quarterScores = scoreByQuarter.orEmpty().map { it.toUi() },
+    baskets = runningScore.orEmpty().mapNotNull { it.toUi() }
 )
+
+private fun QuarterScoreDto.toUi() = QuarterScoreUi(
+    quarter = quarter,
+    home = home,
+    away = away,
+    isFinished = isFinished
+)
+
+// null ako ekipa nije poznata
+private fun RunningScoreDto.toUi(): BasketUi? {
+    val side = when (team) {
+        "home" -> TeamSide.Home
+        "away" -> TeamSide.Away
+        else -> return null
+    }
+    return BasketUi(
+        sequence = sequence,
+        side = side,
+        jerseyNumber = jerseyNumber,
+        points = points,
+        homeScore = homeScore,
+        awayScore = awayScore,
+        quarter = quarter
+    )
+}
 
 private fun TeamStateDto.toUi() = TeamUi(
     name = clubTeam?.name ?: "",

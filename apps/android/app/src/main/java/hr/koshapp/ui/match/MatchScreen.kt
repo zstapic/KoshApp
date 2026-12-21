@@ -37,7 +37,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -62,7 +66,7 @@ import androidx.compose.ui.unit.sp
 import hr.koshapp.R
 
 @OptIn(ExperimentalTextApi::class)
-private val InterFamily = FontFamily(
+internal val InterFamily = FontFamily(
     Font(R.font.inter, FontWeight.Normal,
         variationSettings = FontVariation.Settings(FontWeight.Normal, FontStyle.Normal)),
     Font(R.font.inter, FontWeight.Medium,
@@ -99,6 +103,7 @@ fun MatchContent(
     errorText: String? = null
 ) {
     val quarterLabel = if (state.isOvertime) "OT" else "Q${state.quarter}"
+    var showRunningScore by rememberSaveable { mutableStateOf(false) }
 
     // igrač za kojeg je otvoren popup (null ako popup nije otvoren)
     val popupPlayer = selectedPlayer?.let { sel ->
@@ -139,6 +144,7 @@ fun MatchContent(
                             state = state,
                             quarterLabel = quarterLabel,
                             onTimeoutClick = onTimeoutClick,
+                            onRunningScoreClick = { showRunningScore = true },
                             modifier = Modifier
                                 .weight(0.32f)
                                 .fillMaxHeight()
@@ -168,6 +174,10 @@ fun MatchContent(
                     onPick = onTimeout,
                     onDismiss = onDismissTimeout
                 )
+            }
+
+            if (showRunningScore) {
+                RunningScoreSheet(state = state, onDismiss = { showRunningScore = false })
             }
         }
     }
@@ -648,6 +658,7 @@ private fun SidePanel(
     state: MatchUiState,
     quarterLabel: String,
     onTimeoutClick: (TeamSide) -> Unit,
+    onRunningScoreClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = LocalMatchPalette.current
@@ -685,13 +696,21 @@ private fun SidePanel(
         }
 
         // rezultat
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ScoreBox(home.score, c.home)
-            Text(":", fontSize = 64.sp, fontWeight = FontWeight.Bold)
-            ScoreBox(away.score, c.away)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScoreBox(home.score, c.home)
+                Text(":", fontSize = 64.sp, fontWeight = FontWeight.Bold)
+                ScoreBox(away.score, c.away)
+            }
+            GrayButton(
+                text = stringResource(R.string.running_score_title),
+                onClick = onRunningScoreClick,
+                fontSize = 18.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
         }
 
         // timeouti
