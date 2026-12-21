@@ -66,6 +66,7 @@ export class MatchForm implements OnInit{
           const p = res.data;
           this.number.set(p.match_number);
           this.round.set(p.round);
+          this.leagueId.set(p.id_league);
           this.clubTeamDId.set(p.id_host);
           this.clubTeamGId.set(p.id_guest);
           this.date.set(p.date);
@@ -84,6 +85,10 @@ export class MatchForm implements OnInit{
   }
 
   save() {
+    if (this.leagueId()===0 || this.clubTeamDId() === 0 || this.clubTeamGId() === 0 || this.hallId() === 0 || this.refereeId() === 0 || this.scribberId() === 0) {
+      this.error.set('Odaberi ligu, selekciju domaćina, selekciju gosta, dvoranu, glavnog suca i zapisničara.');
+      return;
+    }
     this.error.set('');
     const input = {
       match_number:this.number(),
