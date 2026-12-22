@@ -149,7 +149,12 @@ class MatchStateService
                 'coaches' => $coaches->where('id_selekcija', $id)->map(function ($c) use ($coachFouls) {
                     $f = $coachFouls[$c->id_trener] ?? [];
                     $types = array_count_values(array_column($f, 'type'));
-                    $disqualified = ($types['D'] ?? 0) > 0 || ($types['C'] ?? 0) >= 2 || count($f) >= 3; // TODO: potvrditi pravilo
+                    
+                    $c_count = $types['C'] ?? 0;
+                    $b_count = $types['B'] ?? 0;
+                    $disqualified = ($types['D'] ?? 0) >= 1
+                        || $c_count >= 2
+                        || $c_count + $b_count >= 3;
 
                     return [
                         'coach_id' => (int) $c->id_trener, 'first_name' => $c->ime, 'last_name' => $c->prezime,

@@ -16,6 +16,8 @@ class MatchEventService
 {
     // tip u API-ju => ['tip' => tip u bazi, 'group' => skupina koja određuje polja i provjere]
     //   player  = događaj igrača na terenu: team + player_id (koš, faul igrača)
+    //   coach = faul glavnog trenera (C, B): team + coach_id
+    //   disqualifying = D faul: team + player_id (igrač) ILI coach_id (glavni trener)
     //   timeout = timeout ekipe: team + minute (1-10)
     //   substitution = zamjena: team + player_id (ulazi) + player_out_id (izlazi)
     //   quarter_end = kraj četvrtine: samo quarter (bez ekipe, igrača i minute)
@@ -26,7 +28,9 @@ class MatchEventService
         'foul_personal' => ['tip' => 'Osobna_P', 'group' => 'player'],
         'foul_technical' => ['tip' => 'Tehnicka_T', 'group' => 'player'],
         'foul_unsportsmanlike' => ['tip' => 'Nesportska_U', 'group' => 'player'],
-        'foul_disqualifying' => ['tip' => 'Diskvalifikacijska_D', 'group' => 'player'],
+        'foul_disqualifying' => ['tip' => 'Diskvalifikacijska_D', 'group' => 'disqualifying'],
+        'foul_coach_technical' => ['tip' => 'Tehnicka_C', 'group' => 'coach'],
+        'foul_bench_technical' => ['tip' => 'Tehnicka_B', 'group' => 'coach'],
         'timeout' => ['tip' => 'Timeout', 'group' => 'timeout'],
         'substitution' => ['tip' => 'Zamjena', 'group' => 'substitution'],
         'quarter_end' => ['tip' => 'Zavrsi_cetvrtinu', 'group' => 'quarter_end'],
@@ -55,6 +59,20 @@ class MatchEventService
                 'player_id'     => ['required', 'integer'],
                 'player_out_id' => $no,
                 'coach_id'      => $no,
+                'minute'        => $no,
+            ],
+            'disqualifying' => [
+                'team'          => $team,
+                'player_id'     => ['nullable', 'required_without:coach_id', 'integer'],
+                'coach_id'      => ['nullable', 'required_without:player_id', 'prohibits:player_id', 'integer'],
+                'player_out_id' => $no,
+                'minute'        => $no,
+            ],
+            'coach' => [
+                'team'          => $team,
+                'coach_id'      => ['required', 'integer'],
+                'player_id'     => $no,
+                'player_out_id' => $no,
                 'minute'        => $no,
             ],
             'timeout' => [
@@ -149,6 +167,10 @@ class MatchEventService
         // provjere specifične za skupinu događaja
         return match ($group) {
             'player'  => $this->checkPlayer($state, $data),
+            'disqualifying' => isset($data['coach_id'])
+                ? $this->checkCoach($state, $data)
+                : $this->checkPlayer($state, $data),
+            'coach'   => $this->checkCoach($state, $data),
             'timeout' => $this->checkTimeout($state, $data),
             'substitution' => $this->checkSubstitution($state, $data),
             'quarter_end' => null,
@@ -218,6 +240,28 @@ class MatchEventService
             return $this->error('Igrač broj ' . $player['jersey_number'] . ' nije na terenu.', 'player_not_on_court', 409);
         }
 
+        return null;
+    }
+
+    private function checkCoach(array $state, array $data): ?JsonResponse
+    {
+        $coach = collect($state[$data['team']]['coaches'])->firstWhere('coach_id', (int) $data['coach_id']);
+        if (! $coach) {
+            throw ValidationException::withMessages([
+                'coach_id' => ['Trener nije upisan za ovu ekipu.'],
+            ]);
+        }
+ 
+        if ($coach['role'] !== 'head') {
+            throw ValidationException::withMessages([
+                'coach_id' => ['Faul se upisuje glavnom treneru.'],
+            ]);
+        }
+ 
+        if ($coach['is_disqualified']) {
+            return $this->error('Trener ' . $coach['last_name'] . ' je isključen.', 'coach_disqualified', 409);
+        }
+ 
         return null;
     }
 
