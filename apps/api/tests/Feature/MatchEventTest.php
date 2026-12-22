@@ -635,6 +635,59 @@ class MatchEventTest extends TestCase
         $this->postJson($this->url(), $this->body(['player_id' => $this->home[5]]))->assertCreated();
     }
 
+    // ------------------------------------------------------------ HCC
+
+    private function hccBody(int $coach, array $over = []): array
+    {
+        return array_merge([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => 'HCC',
+            'team' => 'home',
+            'coach_id' => $coach,
+            'quarter' => 1,
+            'minute' => 7,
+        ], $over);
+    }
+
+    public function test_zapisuje_hcc(): void
+    {
+        $coach = $this->seedCoach($this->homeTeam);
+        $body = $this->hccBody($coach);
+
+        $this->postJson($this->url(), $body)
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'HCC')
+            ->assertJsonPath('data.coach_id', $coach)
+            ->assertJsonPath('state.home.hcc.0.quarter', 1)
+            ->assertJsonPath('state.home.hcc.0.minute', 7);
+
+        $this->assertDatabaseHas('aktivnost', [
+            'id' => $body['id'], 'tip' => 'HCC', 'id_trener' => $coach,
+            'id_selekcija' => $this->homeTeam, 'minuta' => 7, 'cetvrtina' => 1,
+        ]);
+    }
+
+    public function test_drugi_hcc_iste_ekipe_je_odbijen(): void
+    {
+        $coach = $this->seedCoach($this->homeTeam);
+
+        $this->postJson($this->url(), $this->hccBody($coach))->assertCreated();
+        $this->postJson($this->url(), $this->hccBody($coach, ['minute' => 8]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'hcc_limit_reached');
+    }
+
+    public function test_hcc_moze_samo_glavni_trener_te_ekipe(): void
+    {
+        $assistant = $this->seedCoach($this->homeTeam, 'Pomocni');
+        $awayHead = $this->seedCoach($this->awayTeam);
+
+        $this->postJson($this->url(), $this->hccBody($assistant))->assertJsonValidationErrors('coach_id');
+        $this->postJson($this->url(), $this->hccBody($awayHead))->assertJsonValidationErrors('coach_id');
+
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+
     // ------------------------------------------------------------ pristup
 
     public function test_nepostojeca_utakmica_je_404(): void
@@ -860,8 +913,10 @@ class MatchEventTest extends TestCase
 
     //------------------------------------faulovi trenera
 
-    private function seedCoach(string $side = 'home', string $uloga = 'Glavni'): int
+    // $team je 'home' / 'away' ili id selekcije
+    private function seedCoach(int|string $team = 'home', string $uloga = 'Glavni'): int
     {
+        $side = is_int($team) ? ($team === $this->awayTeam ? 'away' : 'home') : $team;
         $team = $side === 'home' ? $this->homeTeam : $this->awayTeam;
  
         $id = DB::table('trener')->insertGetId([
@@ -1314,5 +1369,251 @@ class MatchEventTest extends TestCase
             ->assertJsonPath('state.current_quarter', 5)
             ->assertJsonPath('state.is_overtime', true)
             ->assertJsonPath('state.quarter_open', true);
+    }
+
+    //------------------------------------poništavanje događaja (KOSH-126)
+
+    private function undoUrl(string $eventId, ?int $match = null): string
+    {
+        return $this->url($match) . '/' . $eventId . '/undo';
+    }
+
+    // upisuje događaje preko API-ja i vraća njihove id-jeve
+    private function postEvents(array ...$bodies): array
+    {
+        $ids = [];
+        foreach ($bodies as $body) {
+            $this->postJson($this->url(), $body)->assertCreated();
+            $ids[] = $body['id'];
+        }
+
+        return $ids;
+    }
+
+    public function test_ponistava_zadnji_dogadaj_i_preracunava_stanje(): void
+    {
+        [$prvi, $drugi] = $this->postEvents(
+            $this->body(['type' => 'score_2']),
+            $this->body(['type' => 'score_3'])
+        );
+
+        $this->postJson($this->undoUrl($drugi))
+            ->assertOk()
+            ->assertJsonPath('data.id', $drugi)
+            ->assertJsonPath('data.is_undone', true)
+            ->assertJsonPath('data.undone_by', $this->scorer)
+            ->assertJsonPath('state.score.home', 2)
+            ->assertJsonPath('state.last_sequence', 1);
+
+        $this->assertNotNull($this->postJson($this->undoUrl($drugi))->json('data.undone_at'));
+        $this->assertDatabaseHas('aktivnost', ['id' => $prvi, 'ponisten' => 0]);
+    }
+
+    public function test_ponisteni_dogadaj_ostaje_u_bazi_s_tragom(): void
+    {
+        [$id] = $this->postEvents($this->body());
+
+        $this->postJson($this->undoUrl($id))->assertOk();
+
+        $this->assertDatabaseHas('aktivnost', [
+            'id' => $id, 'ponisten' => 1, 'ponistio_korisnik' => $this->scorer,
+        ]);
+        $this->assertNotNull(DB::table('aktivnost')->where('id', $id)->value('ponisten_u'));
+        $this->assertDatabaseCount('aktivnost', 1);
+    }
+
+    public function test_ponovljeni_undo_ne_ponistava_sljedeci_dogadaj(): void
+    {
+        [$prvi, $drugi] = $this->postEvents($this->body(), $this->body());
+
+        $this->postJson($this->undoUrl($drugi))->assertOk();
+        $this->postJson($this->undoUrl($drugi))
+            ->assertOk()
+            ->assertJsonPath('data.is_undone', true)
+            ->assertJsonPath('state.score.home', 2);
+
+        $this->assertDatabaseHas('aktivnost', ['id' => $prvi, 'ponisten' => 0]);
+    }
+
+    public function test_ne_moze_se_ponistiti_dogadaj_koji_nije_zadnji(): void
+    {
+        [$prvi] = $this->postEvents($this->body(), $this->body());
+
+        $this->postJson($this->undoUrl($prvi))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'not_last_event');
+
+        $this->assertDatabaseCount('aktivnost', 2);
+        $this->assertDatabaseMissing('aktivnost', ['ponisten' => 1]);
+    }
+
+    public function test_nakon_undo_moze_se_ponistiti_prethodni_dogadaj(): void
+    {
+        [$prvi, $drugi] = $this->postEvents($this->body(), $this->body());
+
+        $this->postJson($this->undoUrl($drugi))->assertOk();
+        $this->postJson($this->undoUrl($prvi))
+            ->assertOk()
+            ->assertJsonPath('state.score.home', 0)
+            ->assertJsonPath('state.last_sequence', 0);
+    }
+
+    public function test_novi_dogadaj_nakon_undo_dobiva_novi_redni_broj(): void
+    {
+        [$id] = $this->postEvents($this->body());
+        $this->postJson($this->undoUrl($id))->assertOk();
+
+        $this->postJson($this->url(), $this->body())
+            ->assertCreated()
+            ->assertJsonPath('data.sequence', 2)
+            ->assertJsonPath('state.score.home', 2);
+    }
+
+    public function test_nepoznat_dogadaj_i_dogadaj_druge_utakmice_nisu_pronadeni(): void
+    {
+        $this->postJson($this->undoUrl((string) \Illuminate\Support\Str::uuid()))
+            ->assertNotFound()
+            ->assertJsonPath('code', 'event_not_found');
+
+        $drugaUtakmica = DB::table('utakmica')->insertGetId([
+            'broj_utakmice' => 2, 'id_izdanje_lige' => DB::table('utakmica')->value('id_izdanje_lige'),
+            'id_selekcija_domacin' => $this->homeTeam, 'id_selekcija_gost' => $this->awayTeam,
+            'datum_vrijeme' => '2026-12-21 18:00:00', 'id_zapisnicar' => $this->scorer, 'status' => 'U_tijeku',
+        ]);
+        [$id] = $this->postEvents($this->body());
+
+        $this->postJson($this->undoUrl($id, $drugaUtakmica))
+            ->assertNotFound()
+            ->assertJsonPath('code', 'event_not_found');
+
+        $this->assertDatabaseHas('aktivnost', ['id' => $id, 'ponisten' => 0]);
+    }
+
+    public function test_undo_zahtijeva_utakmicu_u_tijeku(): void
+    {
+        [$id] = $this->postEvents($this->body());
+        DB::table('utakmica')->where('id', $this->match)->update(['status' => 'Zavrsena']);
+
+        $this->postJson($this->undoUrl($id))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'match_not_in_progress');
+
+        $this->assertDatabaseHas('aktivnost', ['id' => $id, 'ponisten' => 0]);
+    }
+
+    public function test_undo_nepoznata_utakmica_je_404(): void
+    {
+        $this->postJson($this->undoUrl((string) \Illuminate\Support\Str::uuid(), 999999))
+            ->assertNotFound()
+            ->assertJsonPath('code', 'not_found');
+    }
+
+    public function test_undo_ne_moze_drugi_zapisnicar(): void
+    {
+        [$id] = $this->postEvents($this->body());
+
+        $drugi = DB::table('korisnik')->insertGetId([
+            'id_savez' => DB::table('savez')->value('id'), 'korisnicko_ime' => 'drugi', 'lozinka_hash' => 'x', 'uloga' => 'Zapisnicar',
+        ]);
+        Sanctum::actingAs(Korisnik::find($drugi));
+
+        $this->postJson($this->undoUrl($id))
+            ->assertForbidden()
+            ->assertJsonPath('code', 'forbidden');
+
+        $this->assertDatabaseHas('aktivnost', ['id' => $id, 'ponisten' => 0]);
+    }
+
+    public function test_undo_faula_vraca_faulove_igraca_i_ekipe(): void
+    {
+        [$id] = $this->postEvents($this->body(['type' => 'foul_personal']));
+
+        $this->postJson($this->undoUrl($id))
+            ->assertOk()
+            ->assertJsonPath('state.home.team_fouls_current_quarter', 0)
+            ->assertJsonPath('state.home.players.0.fouls', []);
+    }
+
+    public function test_undo_timeouta_vraca_timeout_ekipi(): void
+    {
+        [$id] = $this->postEvents($this->timeoutBody());
+
+        $this->postJson($this->undoUrl($id))
+            ->assertOk()
+            ->assertJsonPath('state.home.timeouts_remaining', 2);
+    }
+
+    public function test_undo_zamjene_vraca_igraca_na_klupu(): void
+    {
+        [$id] = $this->postEvents([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => 'substitution', 'team' => 'home', 'quarter' => 1,
+            'player_id' => $this->home[5], 'player_out_id' => $this->home[0],
+        ]);
+
+        $this->postJson($this->undoUrl($id))->assertOk();
+
+        // igrač koji je izašao opet je na terenu, a onaj koji je ušao ne može zabilježiti koš
+        $this->postJson($this->url(), $this->body(['player_id' => $this->home[0]]))->assertCreated();
+        $this->postJson($this->url(), $this->body(['player_id' => $this->home[5]]))->assertStatus(409);
+    }
+
+    public function test_undo_kraja_cetvrtine_ponovno_otvara_cetvrtinu(): void
+    {
+        $this->postEvents($this->body());
+        [$kraj] = $this->postEvents($this->quarterEndBody());
+
+        $this->postJson($this->undoUrl($kraj))
+            ->assertOk()
+            ->assertJsonPath('state.quarter_open', true)
+            ->assertJsonPath('state.current_quarter', 1);
+
+        $this->postJson($this->url(), $this->body())->assertCreated();
+    }
+
+    public function test_undo_prvog_dogadaja_nove_cetvrtine_vraca_stanje_zavrsene_cetvrtine(): void
+    {
+        $this->postEvents($this->body(), $this->quarterEndBody());
+        [$prviU2] = $this->postEvents($this->body(['quarter' => 2]));
+
+        $this->postJson($this->undoUrl($prviU2))
+            ->assertOk()
+            ->assertJsonPath('state.current_quarter', 1)
+            ->assertJsonPath('state.quarter_open', false);
+    }
+
+    public function test_kraj_cetvrtine_se_ne_moze_ponistiti_nakon_prvog_dogadaja_sljedece(): void
+    {
+        [, $kraj] = $this->postEvents($this->body(), $this->quarterEndBody());
+        $this->postEvents($this->body(['quarter' => 2]));
+
+        $this->postJson($this->undoUrl($kraj))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'not_last_event');
+    }
+
+    public function test_stanje_vraca_zadnji_neponisteni_dogadaj(): void
+    {
+        $this->getJson('/api/matches/' . $this->match . '/state')
+            ->assertOk()
+            ->assertJsonPath('data.last_event', null);
+
+        [$prvi, $drugi] = $this->postEvents(
+            $this->body(['type' => 'score_2']),
+            $this->body(['type' => 'score_3', 'team' => 'away', 'player_id' => $this->away[0]])
+        );
+
+        $this->getJson('/api/matches/' . $this->match . '/state')
+            ->assertJsonPath('data.last_event.id', $drugi)
+            ->assertJsonPath('data.last_event.type', 'score_3')
+            ->assertJsonPath('data.last_event.team', 'away')
+            ->assertJsonPath('data.last_event.player_id', $this->away[0])
+            ->assertJsonPath('data.last_event.quarter', 1);
+
+        // nakon undo zadnji događaj je prethodni
+        $this->postJson($this->undoUrl($drugi))
+            ->assertOk()
+            ->assertJsonPath('state.last_event.id', $prvi)
+            ->assertJsonPath('state.last_event.type', 'score_2');
     }
 }
