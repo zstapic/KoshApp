@@ -37,6 +37,10 @@ class MatchViewModel(
     private val _timeoutTeam = MutableStateFlow<TeamSide?>(null)
     val timeoutTeam: StateFlow<TeamSide?> = _timeoutTeam.asStateFlow()
 
+    // ekipa za koju je otvoren popup izbora minute HCC-a (null ako popup nije otvoren)
+    private val _hccTeam = MutableStateFlow<TeamSide?>(null)
+    val hccTeam: StateFlow<TeamSide?> = _hccTeam.asStateFlow()
+
     // zamjena u tijeku (null ako popup nije otvoren)
     private val _substitution = MutableStateFlow<SubstitutionDraft?>(null)
     val substitution: StateFlow<SubstitutionDraft?> = _substitution.asStateFlow()
@@ -48,6 +52,10 @@ class MatchViewModel(
     // popup "Jeste li sigurni da želite završiti četvrtinu?"
     private val _confirmEndQuarter = MutableStateFlow(false)
     val confirmEndQuarter: StateFlow<Boolean> = _confirmEndQuarter.asStateFlow()
+
+    // popup "Poništiti zadnji događaj?"
+    private val _confirmUndo = MutableStateFlow(false)
+    val confirmUndo: StateFlow<Boolean> = _confirmUndo.asStateFlow()
 
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
@@ -67,9 +75,11 @@ class MatchViewModel(
         _uiState.value = MatchScreenState.Loading
         _selected.value = null
         _timeoutTeam.value = null
+        _hccTeam.value = null
         _substitution.value = null
         _confirmFinish.value = false
         _confirmEndQuarter.value = false
+        _confirmUndo.value = false
         viewModelScope.launch {
             repository.getMatchState(matchId)
                 .onSuccess { _uiState.value = MatchScreenState.Success(it.toUi()) }
@@ -100,6 +110,18 @@ class MatchViewModel(
     fun clearTimeoutPicker() {
         _error.value = null
         _timeoutTeam.value = null
+    }
+
+    // Dodir na slobodno HCC polje otvara popup za izbor minute.
+    fun onHccClick(side: TeamSide) {
+        if (!isQuarterOpen()) return
+        _error.value = null
+        _hccTeam.value = side
+    }
+
+    fun clearHccPicker() {
+        _error.value = null
+        _hccTeam.value = null
     }
 
     // Dodir na "Zamjena" otvara popup za zamjenu u toj ekipi.
@@ -144,6 +166,8 @@ class MatchViewModel(
         val player = _selected.value ?: return
         send(type, player.side, playerId = player.playerId)
     }
+
+
 
     // Dodir na "Završi četvrtinu" otvara potvrdu, da se ne stisne slučajno.
     fun onEndQuarterClick() {
@@ -207,6 +231,40 @@ class MatchViewModel(
         )
     }
 
+    // Dodir na gumb "Poništi" otvara potvrdu. Poništava se samo zadnji događaj.
+    fun onUndoClick() {
+        val current = _uiState.value as? MatchScreenState.Success ?: return
+        if (current.match.lastEvent == null || _sending.value) return
+        _error.value = null
+        _confirmUndo.value = true
+    }
+
+    fun clearUndoConfirm() {
+        _error.value = null
+        _confirmUndo.value = false
+    }
+
+    // Potvrda (DA): poslužitelj poništava točno taj događaj (id), pa ponovljeni zahtjev
+    // ne može poništiti i sljedeći događaj.
+    fun onUndoConfirm() {
+        val current = _uiState.value as? MatchScreenState.Success ?: return
+        val event = current.match.lastEvent ?: return
+        if (_sending.value) return
+
+        _sending.value = true
+        viewModelScope.launch {
+            repository.undoEvent(matchId, event.id)
+                .onSuccess {
+                    _confirmUndo.value = false
+                    _uiState.value = MatchScreenState.Success(it.toUi())
+                }
+                .onFailure { e ->
+                    _error.value = EventError(if (e is EventRejectedException) e.serverMessage else null)
+                }
+            _sending.value = false
+        }
+    }
+
     // Dok je četvrtina završena, ne otvaraju se popupi za nove događaje.
     private fun isQuarterOpen(): Boolean =
         (_uiState.value as? MatchScreenState.Success)?.match?.let { it.quarterOpen && !it.isFinished } == true
@@ -217,11 +275,26 @@ class MatchViewModel(
         send("timeout", side, minute = minute)
     }
 
+
+    // HCC glavnog trenera odabrane ekipe u odabranoj minuti (četvrtinu dodaje send).
+    fun onHcc(minute: Int) {
+        val side = _hccTeam.value ?: return
+        val match = (_uiState.value as? MatchScreenState.Success)?.match ?: return
+        val team = if (side == TeamSide.Home) match.homeTeam else match.awayTeam
+        val headCoach = team.coaches.firstOrNull { it.role == "HC" }
+        if (headCoach == null) {
+            _error.value = EventError("Ekipa nema upisanog glavnog trenera.")
+            return
+        }
+        send("HCC", side, coachId = headCoach.id, minute = minute)
+    }
+
     // Zajednički put za sve vrste događaja: nova vrsta je samo drugačiji type i polja.
     private fun send(
         type: String,
         side: TeamSide?,
         playerId: Int? = null,
+        coachId: Int? = null,
         playerOutId: Int? = null,
         minute: Int? = null
     ) {
@@ -236,6 +309,7 @@ class MatchViewModel(
                 null -> null   // kraj četvrtine nema ekipu
             },
             playerId = playerId,
+            coachId = coachId,
             playerOutId = playerOutId,
             minute = minute,
             quarter = current.match.quarter
@@ -256,6 +330,7 @@ class MatchViewModel(
                     team = body.team,
                     playerId = body.playerId,
                     playerOutId = body.playerOutId,
+                    coachId = body.coachId,
                     quarter = body.quarter,
                     minute = body.minute
                 )
@@ -264,6 +339,7 @@ class MatchViewModel(
                     pending = null
                     _selected.value = null
                     _timeoutTeam.value = null
+                    _hccTeam.value = null
                     _substitution.value = null
                     _confirmEndQuarter.value = false
                     _uiState.value = MatchScreenState.Success(it.toUi())
@@ -290,6 +366,7 @@ class MatchViewModel(
         val team: String?,
         val playerId: Int?,
         val playerOutId: Int?,
+        val coachId: Int?,
         val minute: Int?,
         val quarter: Int
     )

@@ -30,9 +30,11 @@ fun MatchRoute(
     val sending by viewModel.sending.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val timeoutTeam by viewModel.timeoutTeam.collectAsStateWithLifecycle()
+    val hccTeam by viewModel.hccTeam.collectAsStateWithLifecycle()
     val substitution by viewModel.substitution.collectAsStateWithLifecycle()
     val confirmFinish by viewModel.confirmFinish.collectAsStateWithLifecycle()
     val confirmEndQuarter by viewModel.confirmEndQuarter.collectAsStateWithLifecycle()
+    val confirmUndo by viewModel.confirmUndo.collectAsStateWithLifecycle()
     val defaultError = stringResource(R.string.match_event_error)
 
     when (val s = state) {
@@ -66,6 +68,10 @@ fun MatchRoute(
             onTimeoutClick = viewModel::onTimeoutClick,
             onTimeout = viewModel::onTimeout,
             onDismissTimeout = viewModel::clearTimeoutPicker,
+            hccTeam = hccTeam,
+            onHccClick = viewModel::onHccClick,
+            onHcc = viewModel::onHcc,
+            onDismissHcc = viewModel::clearHccPicker,
             substitution = substitution,
             onSubstitutionClick = viewModel::onSubstitutionClick,
             onSubstitutionOut = viewModel::onSubstitutionOut,
@@ -81,6 +87,10 @@ fun MatchRoute(
             onEndQuarterConfirm = viewModel::onEndQuarterConfirm,
             onDismissEndQuarter = viewModel::clearEndQuarterConfirm,
             onStartNextQuarter = viewModel::onStartNextQuarter,
+            confirmUndo = confirmUndo,
+            onUndoClick = viewModel::onUndoClick,
+            onUndoConfirm = viewModel::onUndoConfirm,
+            onDismissUndo = viewModel::clearUndoConfirm,
             errorText = error?.let { it.text ?: defaultError }
         )
     }

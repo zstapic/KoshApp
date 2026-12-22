@@ -15,7 +15,18 @@ data class MatchStateDto(
     val away: TeamStateDto,
     // null ako ih poslužitelj ne pošalje
     @SerializedName("score_by_quarter") val scoreByQuarter: List<QuarterScoreDto>? = null,
-    @SerializedName("running_score") val runningScore: List<RunningScoreDto>? = null
+    @SerializedName("running_score") val runningScore: List<RunningScoreDto>? = null,
+    // zadnji neponišteni događaj (samo njega je moguće poništiti); null ako ga nema
+    @SerializedName("last_event") val lastEvent: LastEventDto? = null
+)
+
+data class LastEventDto(
+    val id: String,
+    val type: String,                                 // npr. "score_2"
+    val team: String?,
+    @SerializedName("player_id") val playerId: Int?,
+    @SerializedName("player_out_id") val playerOutId: Int?,
+    val quarter: Int
 )
 
 // Bodovi postignuti u jednoj četvrtini (nisu kumulativni)
@@ -68,6 +79,7 @@ data class PlayerStateDto(
 )
 
 data class CoachStateDto(
+    @SerializedName("coach_id") val coachId: Int,
     @SerializedName("first_name") val firstName: String?,
     @SerializedName("last_name") val lastName: String?,
     val role: String?

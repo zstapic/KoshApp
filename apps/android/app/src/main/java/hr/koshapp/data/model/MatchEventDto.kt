@@ -9,8 +9,9 @@ data class MatchEventRequest(
     val team: String?,                                // "home" ili "away"
     @SerializedName("player_id") val playerId: Int?,  // igrač (koš) ili igrač koji ulazi (zamjena); null za timeout
     val quarter: Int,
-    val minute: Int? = null,                          // minuta igre u četvrtini (timeout)
-    @SerializedName("player_out_id") val playerOutId: Int? = null  // igrač koji izlazi (zamjena)
+    val minute: Int? = null,                          // minuta igre u četvrtini (timeout, HCC)
+    @SerializedName("player_out_id") val playerOutId: Int? = null, // igrač koji izlazi (zamjena)
+    @SerializedName("coach_id") val coachId: Int? = null              // glavni trener (HCC)
 )
 
 data class MatchEventResponse(val state: MatchStateDto)

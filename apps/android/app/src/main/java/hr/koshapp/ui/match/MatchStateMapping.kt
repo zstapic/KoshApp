@@ -16,7 +16,14 @@ fun MatchStateDto.toUi() = MatchUiState(
     canFinish = canFinish,
     isFinished = status == "finished" || status == "submitted",
     quarterScores = scoreByQuarter.orEmpty().map { it.toUi() },
-    baskets = runningScore.orEmpty().mapNotNull { it.toUi() }
+    baskets = runningScore.orEmpty().mapNotNull { it.toUi() },
+    lastEvent = lastEvent?.let { event ->
+        LastEventUi(
+            id = event.id,
+            type = event.type,
+            playerNumber = (home.players + away.players).firstOrNull { it.playerId == event.playerId }?.jerseyNumber
+        )
+    }
 )
 
 private fun QuarterScoreDto.toUi() = QuarterScoreUi(
@@ -68,6 +75,7 @@ private fun PlayerStateDto.toUi() = PlayerUi(
 )
 
 private fun CoachStateDto.toUi() = CoachUi(
+    id = coachId,
     role = if (role == "head") "HC" else "AC",
     name = "${firstName.orEmpty()} ${lastName.orEmpty()}".trim().ifEmpty { null }
 )

@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -107,6 +109,10 @@ fun MatchContent(
     onTimeoutClick: (TeamSide) -> Unit = {},
     onTimeout: (Int) -> Unit = {},
     onDismissTimeout: () -> Unit = {},
+    hccTeam: TeamSide? = null,
+    onHccClick: (TeamSide) -> Unit = {},
+    onHcc: (Int) -> Unit = {},
+    onDismissHcc: () -> Unit = {},
     substitution: SubstitutionDraft? = null,
     onSubstitutionClick: (TeamSide) -> Unit = {},
     onSubstitutionOut: (Int) -> Unit = {},
@@ -122,6 +128,10 @@ fun MatchContent(
     onEndQuarterConfirm: () -> Unit = {},
     onDismissEndQuarter: () -> Unit = {},
     onStartNextQuarter: () -> Unit = {},
+    confirmUndo: Boolean = false,
+    onUndoClick: () -> Unit = {},
+    onUndoConfirm: () -> Unit = {},
+    onDismissUndo: () -> Unit = {},
     errorText: String? = null
 ) {
     val quarterLabel = if (state.isOvertime) "OT" else "Q${state.quarter}"
@@ -167,6 +177,7 @@ fun MatchContent(
                             quarterLabel = quarterLabel,
                             sending = sending,
                             onTimeoutClick = onTimeoutClick,
+                            onHccClick = onHccClick,
                             onRunningScoreClick = { showRunningScore = true },
                             onFinish = onFinishClick,
                             onEndQuarter = onEndQuarterClick,
@@ -178,6 +189,15 @@ fun MatchContent(
                     }
                 }
             }
+
+            // lijevo dolje, u praznom kutu ekrana
+            UndoButton(
+                enabled = state.lastEvent != null && !sending,
+                onClick = onUndoClick,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 12.dp, bottom = 12.dp)
+            )
 
             popupPlayer?.let { (player, color) ->
                 PlayerActionDialog(
@@ -218,8 +238,8 @@ fun MatchContent(
             }
 
             if (confirmEndQuarter) {
-                EndQuarterDialog(
-                    quarterLabel = quarterLabel,
+                ConfirmDialog(
+                    message = stringResource(R.string.match_end_quarter_confirm, quarterLabel),
                     sending = sending,
                     errorText = errorText,
                     onConfirm = onEndQuarterConfirm,
@@ -227,15 +247,45 @@ fun MatchContent(
                 )
             }
 
+            if (confirmUndo) {
+                state.lastEvent?.let { event ->
+                    ConfirmDialog(
+                        message = stringResource(R.string.match_undo_confirm, undoEventLabel(event)),
+                        sending = sending,
+                        errorText = errorText,
+                        onConfirm = onUndoConfirm,
+                        onDismiss = onDismissUndo
+                    )
+                }
+            }
+
             timeoutTeam?.let { side ->
-                TimeoutMinuteDialog(
-                    teamName = (if (side == TeamSide.Home) state.homeTeam else state.awayTeam).name,
+                MinuteDialog(
+                    title = stringResource(
+                        R.string.match_timeout_team,
+                        (if (side == TeamSide.Home) state.homeTeam else state.awayTeam).name
+                    ),
                     color = if (side == TeamSide.Home) palette.home else palette.away,
                     maxMinute = if (state.isOvertime || state.quarter > 4) 5 else 10,
                     sending = sending,
                     errorText = errorText,
                     onPick = onTimeout,
                     onDismiss = onDismissTimeout
+                )
+            }
+
+            hccTeam?.let { side ->
+                MinuteDialog(
+                    title = stringResource(
+                        R.string.match_hcc_team,
+                        (if (side == TeamSide.Home) state.homeTeam else state.awayTeam).name
+                    ),
+                    color = if (side == TeamSide.Home) palette.home else palette.away,
+                    maxMinute = if (state.isOvertime || state.quarter > 4) 5 else 10,
+                    sending = sending,
+                    errorText = errorText,
+                    onPick = onHcc,
+                    onDismiss = onDismissHcc
                 )
             }
 
@@ -519,11 +569,11 @@ private fun SubstitutionColumn(
     }
 }
 
-// ---------- Popup za potvrdu kraja četvrtine ----------
+// ---------- Popup za potvrdu (kraj četvrtine, poništavanje) ----------
 
 @Composable
-private fun EndQuarterDialog(
-    quarterLabel: String,
+private fun ConfirmDialog(
+    message: String,
     sending: Boolean,
     errorText: String?,
     onConfirm: () -> Unit,
@@ -560,7 +610,7 @@ private fun EndQuarterDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = stringResource(R.string.match_end_quarter_confirm, quarterLabel),
+                        text = message,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -601,11 +651,64 @@ private fun EndQuarterDialog(
     }
 }
 
-// ---------- Popup za izbor minute timeouta ----------
+// Opis zadnjeg događaja za potvrdu poništavanja, npr. "koš 2 boda (#8)"
+@Composable
+private fun undoEventLabel(event: LastEventUi): String {
+    val name = stringResource(
+        when (event.type) {
+            "score_1" -> R.string.match_event_score_1
+            "score_2" -> R.string.match_event_score_2
+            "score_3" -> R.string.match_event_score_3
+            "foul_personal" -> R.string.match_event_foul_personal
+            "foul_technical" -> R.string.match_event_foul_technical
+            "foul_unsportsmanlike" -> R.string.match_event_foul_unsportsmanlike
+            "foul_disqualifying" -> R.string.match_event_foul_disqualifying
+            "timeout" -> R.string.match_event_timeout
+            "HCC"->R.string.match_event_hcc
+            "substitution" -> R.string.match_event_substitution
+            "quarter_end" -> R.string.match_event_quarter_end
+            else -> R.string.match_event_other
+        }
+    )
+    return if (event.playerNumber != null) {
+        stringResource(R.string.match_event_with_player, name, event.playerNumber)
+    } else {
+        name
+    }
+}
+
+// Okrugli gumb sa simbolom poništavanja
+@Composable
+private fun UndoButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = LocalMatchPalette.current
+    val alpha = if (enabled) 1f else 0.35f
+    Box(
+        modifier = modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(c.buttonAlt.copy(alpha = alpha))
+            .border(2.dp, c.line.copy(alpha = alpha), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_undo),
+            contentDescription = stringResource(R.string.match_undo),
+            tint = c.buttonText.copy(alpha = alpha),
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+// ---------- Popup za izbor minute (timeout i HCC) ----------
 
 @Composable
-private fun TimeoutMinuteDialog(
-    teamName: String,
+private fun MinuteDialog(
+    title: String,
     color: Color,
     maxMinute: Int,
     sending: Boolean,
@@ -642,7 +745,7 @@ private fun TimeoutMinuteDialog(
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = stringResource(R.string.match_timeout_team, teamName),
+                            text = title,
                             color = color,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
@@ -1121,6 +1224,7 @@ private fun SidePanel(
     quarterLabel: String,
     sending: Boolean,
     onTimeoutClick: (TeamSide) -> Unit,
+    onHccClick: (TeamSide) -> Unit,
     onRunningScoreClick: () -> Unit,
     onFinish: () -> Unit,
     onEndQuarter: () -> Unit,
@@ -1206,8 +1310,8 @@ private fun SidePanel(
                 fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp)
             )
             TwoSides(
-                left = { HccLine(home.hccUsed) },
-                right = { HccLine(away.hccUsed) }
+                left = { HccLine(home.hccUsed) { onHccClick(TeamSide.Home) } },
+                right = { HccLine(away.hccUsed) { onHccClick(TeamSide.Away) } }
             )
         }
 
@@ -1374,7 +1478,7 @@ private fun TimeoutLine(
 }
 
 @Composable
-private fun HccLine(used: List<String>) {
+private fun HccLine(used: List<String>, onFreeSlotClick: () -> Unit) {
     val first = used.firstOrNull()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -1382,7 +1486,15 @@ private fun HccLine(used: List<String>) {
             modifier = Modifier.padding(end = 6.dp)
         )
         if (first == null) {
-            repeat(2) { SlotBox(text = "⊕", width = 36.dp, height = 36.dp, fontSize = 20.sp) }
+            repeat(2) {
+                SlotBox(
+                    text = "⊕",
+                    modifier = Modifier.clickable(onClick = onFreeSlotClick),
+                    width = 36.dp,
+                    height = 36.dp,
+                    fontSize = 20.sp
+                )
+            }
         } else {
             // npr. "Q1 7" -> dva polja: "Q1" i "7"
             first.split(" ").forEach {

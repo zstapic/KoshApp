@@ -9,7 +9,15 @@ data class MatchUiState(
     val canFinish: Boolean = false,    // nakon 4. četvrtine / produžetka, rezultat nije izjednačen
     val isFinished: Boolean = false,   // utakmica je završena, nema novih događaja
     val quarterScores: List<QuarterScoreUi> = emptyList(),
-    val baskets: List<BasketUi> = emptyList()   // tijek rezultata
+    val baskets: List<BasketUi> = emptyList(),   // tijek rezultata
+    val lastEvent: LastEventUi? = null           // zadnji neponišteni događaj, samo njega je moguće poništiti
+)
+
+// Zadnji događaj za gumb "Poništi": vrsta i broj dresa igrača (ako ga ima)
+data class LastEventUi(
+    val id: String,
+    val type: String,
+    val playerNumber: Int?
 )
 
 data class TeamUi(
@@ -37,7 +45,8 @@ data class PlayerUi(
 
 data class CoachUi(
     val role: String,      // "HC" ili "AC"
-    val name: String?      // null ako ime nije poznato
+    val name: String?,     // null ako ime nije poznato
+    val id: Int = 0      // id trenera s poslužitelja (treba za HCC)
 )
 
 // Privremeni podaci za pregled ekrana (do KOSH-106)

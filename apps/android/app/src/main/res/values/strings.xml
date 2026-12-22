@@ -61,8 +61,24 @@
     <string name="match_start_quarter">Počni %1$d. četvrtinu</string>
     <string name="match_start_overtime">Počni produžetak</string>
     <string name="match_can_finish">Rezultat nije izjednačen, utakmica se može završiti</string>
+    <string name="match_undo">Poništi</string>
+    <string name="match_undo_confirm">Poništiti: %1$s?</string>
+    <string name="match_event_with_player">%1$s (#%2$d)</string>
+    <string name="match_event_score_1">koš 1 bod</string>
+    <string name="match_event_score_2">koš 2 boda</string>
+    <string name="match_event_score_3">koš 3 boda</string>
+    <string name="match_event_foul_personal">osobna pogreška</string>
+    <string name="match_event_foul_technical">tehnička pogreška</string>
+    <string name="match_event_foul_unsportsmanlike">nesportska pogreška</string>
+    <string name="match_event_foul_disqualifying">diskvalifikacija</string>
+    <string name="match_event_timeout">time-out</string>
+    <string name="match_event_substitution">zamjena</string>
+    <string name="match_event_quarter_end">kraj četvrtine</string>
+    <string name="match_event_other">zadnji događaj</string>
     <string name="match_head_coach">Trener</string>
     <string name="match_assistant_coach">Pom. tr.</string>
+    <string name="match_hcc_team">HCC – %1$s</string>
+    <string name="match_event_hcc">HCC</string>.
 
     <!-- Zapisnik (tijek rezultata) -->
     <string name="running_score_title">Zapisnik</string>
