@@ -99,4 +99,8 @@
     <string name="foul_technical">Tehnička pogreška (T)</string>
     <string name="foul_unsportsmanlike">Nesportska pogreška (U)</string>
     <string name="foul_disqualifying">Diskvalifikacijska pogreška (D)</string>
+    <string name="bench_foul_coach_technical">Osobna tehnička pogreška</string>
+    <string name="bench_foul_team_bench">Tehnička pogreška klupe</string>
+    <string name="bench_foul_technical">Tehnička pogreška</string>
+    <string name="bench_foul_disqualification">Diskvalifikacija</string>
 </resources>

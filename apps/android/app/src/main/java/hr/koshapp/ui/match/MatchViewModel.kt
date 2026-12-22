@@ -33,6 +33,9 @@ class MatchViewModel(
     private val _selected = MutableStateFlow<SelectedPlayer?>(null)
     val selected: StateFlow<SelectedPlayer?> = _selected.asStateFlow()
 
+    private val _benchSelection = MutableStateFlow<BenchSelection?>(null)
+    val benchSelection: StateFlow<BenchSelection?> = _benchSelection.asStateFlow()
+
     // ekipa za koju je otvoren popup izbora minute timeouta (null ako popup nije otvoren)
     private val _timeoutTeam = MutableStateFlow<TeamSide?>(null)
     val timeoutTeam: StateFlow<TeamSide?> = _timeoutTeam.asStateFlow()
@@ -74,6 +77,7 @@ class MatchViewModel(
     fun load() {
         _uiState.value = MatchScreenState.Loading
         _selected.value = null
+        _benchSelection.value = null
         _timeoutTeam.value = null
         _hccTeam.value = null
         _substitution.value = null
@@ -92,6 +96,25 @@ class MatchViewModel(
         if (!isQuarterOpen()) return
         _error.value = null
         _selected.value = SelectedPlayer(side, playerId)
+    }
+
+    //Dodir na (pomocnog) trenera ili igrača klupe otvara odgovarajući popup
+
+    fun onBenchPlayerClick(side: TeamSide, playerId: Int) {
+        if (!isQuarterOpen()) return
+        _error.value = null
+        _benchSelection.value = BenchSelection.Player(side, playerId)
+    }
+
+    fun onCoachClick(side: TeamSide, coachId: Int) {
+        if (!isQuarterOpen()) return
+        _error.value = null
+        _benchSelection.value = BenchSelection.Coach(side, coachId)
+    }
+
+    fun clearBenchSelection() {
+        _error.value = null
+        _benchSelection.value = null
     }
 
     // Zatvaranje popupa.
@@ -167,7 +190,22 @@ class MatchViewModel(
         send(type, player.side, playerId = player.playerId)
     }
 
+    //Faul za odabranog (pomoćnog)trenera ili igrača klupe
+        // Sve se upisuje glavnom treneru. Glavnom ide odabrani tip, a pomoćnom treneru
+        // i igraču s klupe uvijek tehnička pogreška klupe glavnom treneru (B).
+    fun onBenchFoul(type: String) {
+        val selection = _benchSelection.value ?: return
+        val match = (_uiState.value as? MatchScreenState.Success)?.match ?: return
+        val team = if (selection.side == TeamSide.Home) match.homeTeam else match.awayTeam
+        val headCoach = team.coaches.firstOrNull { it.role == "HC" } ?: return
+        val isHeadCoach = selection is BenchSelection.Coach && selection.coachId == headCoach.id
 
+        send(
+            type = if (isHeadCoach) type else BenchFoulType.BENCH_TECHNICAL,
+            side = selection.side,
+            coachId = headCoach.id,
+        )
+    }
 
     // Dodir na "Završi četvrtinu" otvara potvrdu, da se ne stisne slučajno.
     fun onEndQuarterClick() {
@@ -294,9 +332,9 @@ class MatchViewModel(
         type: String,
         side: TeamSide?,
         playerId: Int? = null,
-        coachId: Int? = null,
         playerOutId: Int? = null,
-        minute: Int? = null
+        minute: Int? = null,
+        coachId: Int? = null,
     ) {
         val current = _uiState.value as? MatchScreenState.Success ?: return
         if (_sending.value) return
@@ -309,8 +347,8 @@ class MatchViewModel(
                 null -> null   // kraj četvrtine nema ekipu
             },
             playerId = playerId,
-            coachId = coachId,
             playerOutId = playerOutId,
+            coachId = coachId,
             minute = minute,
             quarter = current.match.quarter
         )
@@ -338,6 +376,7 @@ class MatchViewModel(
                 .onSuccess {
                     pending = null
                     _selected.value = null
+                    _benchSelection.value = null
                     _timeoutTeam.value = null
                     _hccTeam.value = null
                     _substitution.value = null

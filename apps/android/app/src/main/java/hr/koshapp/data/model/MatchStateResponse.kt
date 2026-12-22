@@ -82,5 +82,6 @@ data class CoachStateDto(
     @SerializedName("coach_id") val coachId: Int,
     @SerializedName("first_name") val firstName: String?,
     @SerializedName("last_name") val lastName: String?,
-    val role: String?
+    val role: String?,
+    @SerializedName("is_disqualified") val isDisqualified: Boolean = false
 )
