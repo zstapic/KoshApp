@@ -41,6 +41,10 @@ class MatchViewModel(
     private val _substitution = MutableStateFlow<SubstitutionDraft?>(null)
     val substitution: StateFlow<SubstitutionDraft?> = _substitution.asStateFlow()
 
+    // popup "Jeste li sigurni da želite završiti utakmicu?"
+    private val _confirmFinish = MutableStateFlow(false)
+    val confirmFinish: StateFlow<Boolean> = _confirmFinish.asStateFlow()
+
     // popup "Jeste li sigurni da želite završiti četvrtinu?"
     private val _confirmEndQuarter = MutableStateFlow(false)
     val confirmEndQuarter: StateFlow<Boolean> = _confirmEndQuarter.asStateFlow()
@@ -64,6 +68,7 @@ class MatchViewModel(
         _selected.value = null
         _timeoutTeam.value = null
         _substitution.value = null
+        _confirmFinish.value = false
         _confirmEndQuarter.value = false
         viewModelScope.launch {
             repository.getMatchState(matchId)
@@ -157,12 +162,44 @@ class MatchViewModel(
         send("quarter_end", null)
     }
 
+    // Dodir na "Završi utakmicu" otvara potvrdu s konačnim rezultatom.
+    fun onFinishClick() {
+        val current = _uiState.value as? MatchScreenState.Success ?: return
+        if (!current.match.canFinish) return
+        _error.value = null
+        _confirmFinish.value = true
+    }
+
+    fun clearFinishConfirm() {
+        _error.value = null
+        _confirmFinish.value = false
+    }
+
+    // Potvrda (DA): nakon greške popup ostaje otvoren, a ponovljeni zahtjev je siguran.
+    fun onFinishConfirm() {
+        if (_sending.value) return
+
+        _error.value = null
+        _sending.value = true
+        viewModelScope.launch {
+            repository.finishMatch(matchId)
+                .onSuccess {
+                    _confirmFinish.value = false
+                    _uiState.value = MatchScreenState.Success(it.toUi())
+                }
+                .onFailure { e ->
+                    _error.value = EventError((e as? EventRejectedException)?.serverMessage)
+                }
+            _sending.value = false
+        }
+    }
+
     // Početak sljedeće četvrtine. Poslužitelj je otvara prvim događajem u njoj,
     // pa se ovdje samo prebacuje prikaz na četvrtinu N+1 (ekipni faulovi su već 0).
     fun onStartNextQuarter() {
         val current = _uiState.value as? MatchScreenState.Success ?: return
         val match = current.match
-        if (match.quarterOpen || match.canFinish) return
+        if (match.quarterOpen || match.canFinish || match.isFinished) return
         val next = match.quarter + 1
         _error.value = null
         _uiState.value = MatchScreenState.Success(
@@ -172,7 +209,7 @@ class MatchViewModel(
 
     // Dok je četvrtina završena, ne otvaraju se popupi za nove događaje.
     private fun isQuarterOpen(): Boolean =
-        (_uiState.value as? MatchScreenState.Success)?.match?.quarterOpen == true
+        (_uiState.value as? MatchScreenState.Success)?.match?.let { it.quarterOpen && !it.isFinished } == true
 
     // Timeout odabrane ekipe u odabranoj minuti.
     fun onTimeout(minute: Int) {

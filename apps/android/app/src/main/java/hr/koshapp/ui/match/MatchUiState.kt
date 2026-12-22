@@ -7,6 +7,7 @@ data class MatchUiState(
     val isOvertime: Boolean = false,
     val quarterOpen: Boolean = true,   // false nakon kraja četvrtine, dok sljedeća ne počne
     val canFinish: Boolean = false,    // nakon 4. četvrtine / produžetka, rezultat nije izjednačen
+    val isFinished: Boolean = false,   // utakmica je završena, nema novih događaja
     val quarterScores: List<QuarterScoreUi> = emptyList(),
     val baskets: List<BasketUi> = emptyList()   // tijek rezultata
 )

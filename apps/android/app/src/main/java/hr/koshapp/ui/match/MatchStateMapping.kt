@@ -14,6 +14,7 @@ fun MatchStateDto.toUi() = MatchUiState(
     isOvertime = isOvertime,
     quarterOpen = quarterOpen,
     canFinish = canFinish,
+    isFinished = status == "finished" || status == "submitted",
     quarterScores = scoreByQuarter.orEmpty().map { it.toUi() },
     baskets = runningScore.orEmpty().mapNotNull { it.toUi() }
 )
