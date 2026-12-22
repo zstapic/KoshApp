@@ -637,19 +637,6 @@ class MatchEventTest extends TestCase
 
     // ------------------------------------------------------------ HCC
 
-    private function seedCoach(int $team, string $uloga = 'Glavni'): int
-    {
-        $id = DB::table('trener')->insertGetId([
-            'ime' => 'Trener', 'prezime' => $uloga, 'broj_licence' => "T-$team-$uloga",
-            'id_klub' => DB::table('selekcija')->where('id', $team)->value('id_klub'),
-        ]);
-        DB::table('utakmica_trener')->insert([
-            'id_utakmica' => $this->match, 'id_trener' => $id, 'id_selekcija' => $team, 'uloga' => $uloga,
-        ]);
-
-        return $id;
-    }
-
     private function hccBody(int $coach, array $over = []): array
     {
         return array_merge([
@@ -926,8 +913,10 @@ class MatchEventTest extends TestCase
 
     //------------------------------------faulovi trenera
 
-    private function seedCoach(string $side = 'home', string $uloga = 'Glavni'): int
+    // $team je 'home' / 'away' ili id selekcije
+    private function seedCoach(int|string $team = 'home', string $uloga = 'Glavni'): int
     {
+        $side = is_int($team) ? ($team === $this->awayTeam ? 'away' : 'home') : $team;
         $team = $side === 'home' ? $this->homeTeam : $this->awayTeam;
  
         $id = DB::table('trener')->insertGetId([
