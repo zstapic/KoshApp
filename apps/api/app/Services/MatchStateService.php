@@ -174,7 +174,7 @@ class MatchStateService
             'current_quarter' => $quarter,
             'is_overtime' => $quarter > 4,
             'quarter_open' => $quarterOpen,
-            'can_finish' => ! $quarterOpen && $quarter >= 4 && $score['home'] !== $score['away'],
+            'can_finish' => $m->status === 'U_tijeku' && ! $quarterOpen && $quarter >= 4 && $score['home'] !== $score['away'],
             'score' => $score,
             'score_by_quarter' => array_map(
                 fn ($q, $s) => ['quarter' => $q, 'home' => $s['home'], 'away' => $s['away'], 'is_finished' => $q < $quarter || ($q === $quarter && ! $quarterOpen)],
@@ -185,6 +185,17 @@ class MatchStateService
             'away' => $teamState('away'),
             'running_score' => $running,
             'last_sequence' => $last ? (int) $last->redni_broj : 0,
+            // zadnji neponišteni događaj: samo njega je moguće poništiti (undo)
+            'last_event' => $last ? [
+                'id' => $last->id,
+                'type' => MatchEventService::apiTypeOf($last->tip),
+                'team' => $sideOf($last),
+                'player_id' => $last->id_igrac !== null ? (int) $last->id_igrac : null,
+                'player_out_id' => $last->id_igrac_izlazi !== null ? (int) $last->id_igrac_izlazi : null,
+                'coach_id' => $last->id_trener !== null ? (int) $last->id_trener : null,
+                'quarter' => (int) $last->cetvrtina,
+                'minute' => $last->minuta !== null ? (int) $last->minuta : null,
+            ] : null,
         ];
     }
 
