@@ -74,6 +74,7 @@ private fun PlayerStateDto.toUi() = PlayerUi(
 )
 
 private fun CoachStateDto.toUi() = CoachUi(
+    id = coachId,
     role = if (role == "head") "HC" else "AC",
     name = "${firstName.orEmpty()} ${lastName.orEmpty()}".trim().ifEmpty { null }
 )

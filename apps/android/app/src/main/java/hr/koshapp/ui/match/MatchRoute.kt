@@ -30,6 +30,7 @@ fun MatchRoute(
     val sending by viewModel.sending.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val timeoutTeam by viewModel.timeoutTeam.collectAsStateWithLifecycle()
+    val hccTeam by viewModel.hccTeam.collectAsStateWithLifecycle()
     val substitution by viewModel.substitution.collectAsStateWithLifecycle()
     val confirmEndQuarter by viewModel.confirmEndQuarter.collectAsStateWithLifecycle()
     val confirmUndo by viewModel.confirmUndo.collectAsStateWithLifecycle()
@@ -66,6 +67,10 @@ fun MatchRoute(
             onTimeoutClick = viewModel::onTimeoutClick,
             onTimeout = viewModel::onTimeout,
             onDismissTimeout = viewModel::clearTimeoutPicker,
+            hccTeam = hccTeam,
+            onHccClick = viewModel::onHccClick,
+            onHcc = viewModel::onHcc,
+            onDismissHcc = viewModel::clearHccPicker,
             substitution = substitution,
             onSubstitutionClick = viewModel::onSubstitutionClick,
             onSubstitutionOut = viewModel::onSubstitutionOut,

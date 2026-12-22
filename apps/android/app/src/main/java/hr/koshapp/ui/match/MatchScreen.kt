@@ -109,6 +109,10 @@ fun MatchContent(
     onTimeoutClick: (TeamSide) -> Unit = {},
     onTimeout: (Int) -> Unit = {},
     onDismissTimeout: () -> Unit = {},
+    hccTeam: TeamSide? = null,
+    onHccClick: (TeamSide) -> Unit = {},
+    onHcc: (Int) -> Unit = {},
+    onDismissHcc: () -> Unit = {},
     substitution: SubstitutionDraft? = null,
     onSubstitutionClick: (TeamSide) -> Unit = {},
     onSubstitutionOut: (Int) -> Unit = {},
@@ -169,6 +173,7 @@ fun MatchContent(
                             quarterLabel = quarterLabel,
                             sending = sending,
                             onTimeoutClick = onTimeoutClick,
+                            onHccClick = onHccClick,
                             onRunningScoreClick = { showRunningScore = true },
                             onEndQuarter = onEndQuarterClick,
                             onStartNextQuarter = onStartNextQuarter,
@@ -239,14 +244,32 @@ fun MatchContent(
             }
 
             timeoutTeam?.let { side ->
-                TimeoutMinuteDialog(
-                    teamName = (if (side == TeamSide.Home) state.homeTeam else state.awayTeam).name,
+                MinuteDialog(
+                    title = stringResource(
+                        R.string.match_timeout_team,
+                        (if (side == TeamSide.Home) state.homeTeam else state.awayTeam).name
+                    ),
                     color = if (side == TeamSide.Home) palette.home else palette.away,
                     maxMinute = if (state.isOvertime || state.quarter > 4) 5 else 10,
                     sending = sending,
                     errorText = errorText,
                     onPick = onTimeout,
                     onDismiss = onDismissTimeout
+                )
+            }
+
+            hccTeam?.let { side ->
+                MinuteDialog(
+                    title = stringResource(
+                        R.string.match_hcc_team,
+                        (if (side == TeamSide.Home) state.homeTeam else state.awayTeam).name
+                    ),
+                    color = if (side == TeamSide.Home) palette.home else palette.away,
+                    maxMinute = if (state.isOvertime || state.quarter > 4) 5 else 10,
+                    sending = sending,
+                    errorText = errorText,
+                    onPick = onHcc,
+                    onDismiss = onDismissHcc
                 )
             }
 
@@ -625,6 +648,7 @@ private fun undoEventLabel(event: LastEventUi): String {
             "foul_unsportsmanlike" -> R.string.match_event_foul_unsportsmanlike
             "foul_disqualifying" -> R.string.match_event_foul_disqualifying
             "timeout" -> R.string.match_event_timeout
+            "HCC"->R.string.match_event_hcc
             "substitution" -> R.string.match_event_substitution
             "quarter_end" -> R.string.match_event_quarter_end
             else -> R.string.match_event_other
@@ -664,11 +688,11 @@ private fun UndoButton(
     }
 }
 
-// ---------- Popup za izbor minute timeouta ----------
+// ---------- Popup za izbor minute (timeout i HCC) ----------
 
 @Composable
-private fun TimeoutMinuteDialog(
-    teamName: String,
+private fun MinuteDialog(
+    title: String,
     color: Color,
     maxMinute: Int,
     sending: Boolean,
@@ -705,7 +729,7 @@ private fun TimeoutMinuteDialog(
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = stringResource(R.string.match_timeout_team, teamName),
+                            text = title,
                             color = color,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
@@ -1076,6 +1100,7 @@ private fun SidePanel(
     quarterLabel: String,
     sending: Boolean,
     onTimeoutClick: (TeamSide) -> Unit,
+    onHccClick: (TeamSide) -> Unit,
     onRunningScoreClick: () -> Unit,
     onEndQuarter: () -> Unit,
     onStartNextQuarter: () -> Unit,
@@ -1160,8 +1185,8 @@ private fun SidePanel(
                 fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp)
             )
             TwoSides(
-                left = { HccLine(home.hccUsed) },
-                right = { HccLine(away.hccUsed) }
+                left = { HccLine(home.hccUsed) { onHccClick(TeamSide.Home) } },
+                right = { HccLine(away.hccUsed) { onHccClick(TeamSide.Away) } }
             )
         }
 
@@ -1304,7 +1329,7 @@ private fun TimeoutLine(
 }
 
 @Composable
-private fun HccLine(used: List<String>) {
+private fun HccLine(used: List<String>, onFreeSlotClick: () -> Unit) {
     val first = used.firstOrNull()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -1312,7 +1337,15 @@ private fun HccLine(used: List<String>) {
             modifier = Modifier.padding(end = 6.dp)
         )
         if (first == null) {
-            repeat(2) { SlotBox(text = "⊕", width = 36.dp, height = 36.dp, fontSize = 20.sp) }
+            repeat(2) {
+                SlotBox(
+                    text = "⊕",
+                    modifier = Modifier.clickable(onClick = onFreeSlotClick),
+                    width = 36.dp,
+                    height = 36.dp,
+                    fontSize = 20.sp
+                )
+            }
         } else {
             // npr. "Q1 7" -> dva polja: "Q1" i "7"
             first.split(" ").forEach {
