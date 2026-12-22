@@ -13,6 +13,7 @@ use App\Http\Controllers\HallController;
 use App\Http\Controllers\RosterController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\MatchStateController;
+use App\Http\Controllers\MatchFinishController;
 use App\Http\Controllers\MatchController;
 use App\Http\Controllers\MatchEventController;
 use App\Http\Controllers\LeagueSeasonController;
@@ -104,6 +105,8 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::get('/leagueSeason', [LeagueSeasonController::class, 'index']);
 
 Route::middleware('auth:sanctum')->get('/matches/{match}/state', [MatchStateController::class, 'show']);
+
+Route::middleware('auth:sanctum')->post('/matches/{match}/finish', [MatchFinishController::class, 'store']);
 
 Route::middleware('auth:sanctum')->post('/matches/{match}/events', [MatchEventController::class, 'store']);
 

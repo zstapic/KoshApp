@@ -169,7 +169,7 @@ class MatchStateService
             'current_quarter' => $quarter,
             'is_overtime' => $quarter > 4,
             'quarter_open' => $quarterOpen,
-            'can_finish' => ! $quarterOpen && $quarter >= 4 && $score['home'] !== $score['away'],
+            'can_finish' => $m->status === 'U_tijeku' && ! $quarterOpen && $quarter >= 4 && $score['home'] !== $score['away'],
             'score' => $score,
             'score_by_quarter' => array_map(
                 fn ($q, $s) => ['quarter' => $q, 'home' => $s['home'], 'away' => $s['away'], 'is_finished' => $q < $quarter || ($q === $quarter && ! $quarterOpen)],
