@@ -234,7 +234,7 @@ class MatchViewModel(
     // Dodir na gumb "Poništi" otvara potvrdu. Poništava se samo zadnji događaj.
     fun onUndoClick() {
         val current = _uiState.value as? MatchScreenState.Success ?: return
-        if (current.match.lastEvent == null || _sending.value) return
+        if (current.match.lastEvent == null || current.match.isFinished || _sending.value) return
         _error.value = null
         _confirmUndo.value = true
     }

@@ -192,7 +192,7 @@ fun MatchContent(
 
             // lijevo dolje, u praznom kutu ekrana
             UndoButton(
-                enabled = state.lastEvent != null && !sending,
+                enabled = state.lastEvent != null && !state.isFinished && !sending,
                 onClick = onUndoClick,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
