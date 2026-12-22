@@ -119,6 +119,10 @@ fun MatchContent(
     onSubstitutionIn: (Int) -> Unit = {},
     onSubstitutionConfirm: () -> Unit = {},
     onDismissSubstitution: () -> Unit = {},
+    confirmFinish: Boolean = false,
+    onFinishClick: () -> Unit = {},
+    onFinishConfirm: () -> Unit = {},
+    onDismissFinish: () -> Unit = {},
     confirmEndQuarter: Boolean = false,
     onEndQuarterClick: () -> Unit = {},
     onEndQuarterConfirm: () -> Unit = {},
@@ -175,6 +179,7 @@ fun MatchContent(
                             onTimeoutClick = onTimeoutClick,
                             onHccClick = onHccClick,
                             onRunningScoreClick = { showRunningScore = true },
+                            onFinish = onFinishClick,
                             onEndQuarter = onEndQuarterClick,
                             onStartNextQuarter = onStartNextQuarter,
                             modifier = Modifier
@@ -187,7 +192,7 @@ fun MatchContent(
 
             // lijevo dolje, u praznom kutu ekrana
             UndoButton(
-                enabled = state.lastEvent != null && !sending,
+                enabled = state.lastEvent != null && !state.isFinished && !sending,
                 onClick = onUndoClick,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -218,6 +223,17 @@ fun MatchContent(
                     onIn = onSubstitutionIn,
                     onConfirm = onSubstitutionConfirm,
                     onDismiss = onDismissSubstitution
+                )
+            }
+
+            if (confirmFinish) {
+                FinishMatchDialog(
+                    homeTeam = state.homeTeam,
+                    awayTeam = state.awayTeam,
+                    sending = sending,
+                    errorText = errorText,
+                    onConfirm = onFinishConfirm,
+                    onDismiss = onDismissFinish
                 )
             }
 
@@ -780,6 +796,114 @@ private fun MinuteDialog(
     }
 }
 
+// ---------- Popup za potvrdu završetka utakmice ----------
+
+@Composable
+private fun FinishMatchDialog(
+    homeTeam: TeamUi,
+    awayTeam: TeamUi,
+    sending: Boolean,
+    errorText: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalMatchPalette.current
+    BackHandler(onBack = onDismiss)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = c.panel,
+            contentColor = c.text,
+            modifier = Modifier
+                .width(460.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+        ) {
+            ProvideTextStyle(TextStyle(fontFamily = InterFamily)) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.match_finish_confirm),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    listOf(homeTeam to c.home, awayTeam to c.away).forEach { (team, color) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = team.name,
+                                color = color,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp)
+                            )
+                            Text(
+                                text = team.score.toString(),
+                                color = color,
+                                fontSize = 36.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        GrayButton(
+                            text = stringResource(R.string.match_yes),
+                            container = Color(0xFFA5D6A7),
+                            onClick = onConfirm,
+                            enabled = !sending,
+                            border = BorderStroke(2.dp, c.line),
+                            fontSize = 24.sp,
+                            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp)
+                        )
+                        GrayButton(
+                            text = stringResource(R.string.match_no),
+                            container = Color(0xFFEF9A9A),
+                            onClick = onDismiss,
+                            border = BorderStroke(2.dp, c.line),
+                            fontSize = 24.sp,
+                            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp)
+                        )
+                    }
+                    if (errorText != null) {
+                        Text(
+                            text = errorText,
+                            color = Color(0xFFD32F2F),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ---------- Teren ----------
 
 @Composable
@@ -1102,6 +1226,7 @@ private fun SidePanel(
     onTimeoutClick: (TeamSide) -> Unit,
     onHccClick: (TeamSide) -> Unit,
     onRunningScoreClick: () -> Unit,
+    onFinish: () -> Unit,
     onEndQuarter: () -> Unit,
     onStartNextQuarter: () -> Unit,
     modifier: Modifier = Modifier
@@ -1192,7 +1317,22 @@ private fun SidePanel(
 
         // četvrtina
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (state.quarterOpen) {
+            // prije ostalih uvjeta: završena utakmica nema ni četvrtinu ni produžetak za početi
+            if (state.isFinished) {
+                Text(
+                    text = stringResource(R.string.match_finished),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                Text(
+                    text = stringResource(R.string.match_final_score, home.score, away.score),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            } else if (state.quarterOpen) {
                 Text(
                     text = stringResource(R.string.match_current_quarter, quarterLabel),
                     fontSize = 30.sp,
@@ -1220,6 +1360,15 @@ private fun SidePanel(
                         text = stringResource(R.string.match_can_finish),
                         fontSize = 20.sp,
                         textAlign = TextAlign.Center
+                    )
+                    GrayButton(
+                        text = stringResource(R.string.match_finish),
+                        modifier = Modifier.padding(top = 10.dp),
+                        container = c.buttonAlt,
+                        fontSize = 22.sp,
+                        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 10.dp),
+                        enabled = !sending,
+                        onClick = onFinish
                     )
                 } else {
                     // blago pulsiranje i narančasta boja, da se ne zaboravi započeti sljedeću četvrtinu

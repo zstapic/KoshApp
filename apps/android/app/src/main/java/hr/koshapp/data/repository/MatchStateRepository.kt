@@ -33,6 +33,20 @@ class MatchStateRepository(
             }
         }
 
+    // Završava utakmicu; vraća njezino konačno stanje. Ponovljeni zahtjev je siguran.
+    suspend fun finishMatch(matchId: Int): Result<MatchStateDto> =
+        withContext(ioDispatcher) {
+            try {
+                Result.success(api.finishMatch(matchId).state)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                Result.failure(EventRejectedException(e.code(), readMessage(e)))
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
     // Vraća novo stanje utakmice iz odgovora poslužitelja.
     suspend fun addEvent(matchId: Int, request: MatchEventRequest): Result<MatchStateDto> =
         withContext(ioDispatcher) {

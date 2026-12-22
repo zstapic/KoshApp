@@ -13,6 +13,10 @@ interface MatchStateApiService {
     @GET("api/matches/{id}/state")
     suspend fun getMatchState(@Path("id") id: Int): MatchStateResponse
 
+    // Bez tijela zahtjeva: vrijeme završetka određuje poslužitelj.
+    @POST("api/matches/{id}/finish")
+    suspend fun finishMatch(@Path("id") id: Int): MatchEventResponse
+
     @POST("api/matches/{id}/events")
     suspend fun addEvent(
         @Path("id") id: Int,

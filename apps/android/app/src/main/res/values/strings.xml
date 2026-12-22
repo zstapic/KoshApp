@@ -51,6 +51,10 @@
     <string name="match_current_quarter">Trenutna četvrtina: %1$s</string>
     <string name="match_end_quarter">Završi četvrtinu</string>
     <string name="match_end_quarter_confirm">Jeste li sigurni da želite završiti četvrtinu %1$s?</string>
+    <string name="match_finish">Završi utakmicu</string>
+    <string name="match_finish_confirm">Jeste li sigurni da želite završiti utakmicu?</string>
+    <string name="match_finished">Utakmica je završena</string>
+    <string name="match_final_score">Konačni rezultat: %1$d : %2$d</string>
     <string name="match_yes">DA</string>
     <string name="match_no">NE</string>
     <string name="match_quarter_ended">Četvrtina %1$s je završena</string>

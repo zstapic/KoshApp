@@ -32,6 +32,7 @@ fun MatchRoute(
     val timeoutTeam by viewModel.timeoutTeam.collectAsStateWithLifecycle()
     val hccTeam by viewModel.hccTeam.collectAsStateWithLifecycle()
     val substitution by viewModel.substitution.collectAsStateWithLifecycle()
+    val confirmFinish by viewModel.confirmFinish.collectAsStateWithLifecycle()
     val confirmEndQuarter by viewModel.confirmEndQuarter.collectAsStateWithLifecycle()
     val confirmUndo by viewModel.confirmUndo.collectAsStateWithLifecycle()
     val defaultError = stringResource(R.string.match_event_error)
@@ -77,6 +78,10 @@ fun MatchRoute(
             onSubstitutionIn = viewModel::onSubstitutionIn,
             onSubstitutionConfirm = viewModel::onSubstitutionConfirm,
             onDismissSubstitution = viewModel::clearSubstitution,
+            confirmFinish = confirmFinish,
+            onFinishClick = viewModel::onFinishClick,
+            onFinishConfirm = viewModel::onFinishConfirm,
+            onDismissFinish = viewModel::clearFinishConfirm,
             confirmEndQuarter = confirmEndQuarter,
             onEndQuarterClick = viewModel::onEndQuarterClick,
             onEndQuarterConfirm = viewModel::onEndQuarterConfirm,

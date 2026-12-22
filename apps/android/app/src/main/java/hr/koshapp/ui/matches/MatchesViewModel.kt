@@ -18,7 +18,8 @@ class MatchesViewModel(private val repository: MatchesRepository) : ViewModel() 
     private val _uiState = MutableStateFlow(MatchesUiState())
     val uiState: StateFlow<MatchesUiState> = _uiState.asStateFlow()
 
-    init {
+    // Poziva se pri svakom otvaranju popisa, da završena utakmica prijeđe u odigrane.
+    fun refresh() {
         loadUpcoming()
         loadPlayed()
     }
