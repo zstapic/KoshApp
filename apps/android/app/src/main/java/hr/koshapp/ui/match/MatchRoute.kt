@@ -32,6 +32,7 @@ fun MatchRoute(
     val timeoutTeam by viewModel.timeoutTeam.collectAsStateWithLifecycle()
     val hccTeam by viewModel.hccTeam.collectAsStateWithLifecycle()
     val substitution by viewModel.substitution.collectAsStateWithLifecycle()
+    val benchSelection by viewModel.benchSelection.collectAsStateWithLifecycle()
     val confirmFinish by viewModel.confirmFinish.collectAsStateWithLifecycle()
     val confirmEndQuarter by viewModel.confirmEndQuarter.collectAsStateWithLifecycle()
     val confirmUndo by viewModel.confirmUndo.collectAsStateWithLifecycle()
@@ -64,6 +65,11 @@ fun MatchRoute(
             onScore = viewModel::onScore,
             onFoul = viewModel::onFoul,
             onDismissPlayer = viewModel::clearSelection,
+            benchSelection = benchSelection,
+            onBenchPlayerClick = viewModel::onBenchPlayerClick,
+            onCoachClick = viewModel::onCoachClick,
+            onBenchFoul = viewModel::onBenchFoul,
+            onDismissBench = viewModel::clearBenchSelection,
             timeoutTeam = timeoutTeam,
             onTimeoutClick = viewModel::onTimeoutClick,
             onTimeout = viewModel::onTimeout,

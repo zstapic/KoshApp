@@ -105,6 +105,11 @@ fun MatchContent(
     onScore: (Int) -> Unit = {},
     onFoul: (String) -> Unit = {},
     onDismissPlayer: () -> Unit = {},
+    benchSelection: BenchSelection? = null,
+    onBenchPlayerClick: (TeamSide, Int) -> Unit = { _, _ -> },
+    onCoachClick: (TeamSide, Int) -> Unit = { _, _ -> },
+    onBenchFoul: (String) -> Unit = {},
+    onDismissBench: () -> Unit = {},
     timeoutTeam: TeamSide? = null,
     onTimeoutClick: (TeamSide) -> Unit = {},
     onTimeout: (Int) -> Unit = {},
@@ -170,7 +175,7 @@ fun MatchContent(
                                 onPlayerClick = onPlayerClick,
                                 modifier = Modifier.weight(1f).fillMaxWidth()
                             )
-                            BenchRow(state, quarterLabel, onSubstitutionClick)
+                            BenchRow(state, quarterLabel, onSubstitutionClick, onCoachClick, onBenchPlayerClick)
                         }
                         SidePanel(
                             state = state,
@@ -209,6 +214,35 @@ fun MatchContent(
                     onFoul = onFoul,
                     onDismiss = onDismissPlayer
                 )
+            }
+
+            benchSelection?.let { sel ->
+                val home = sel.side == TeamSide.Home
+                val team = if (home) state.homeTeam else state.awayTeam
+                val person = when (sel) {
+                    is BenchSelection.Player -> team.players.firstOrNull { it.id == sel.playerId }
+                        ?.let { it.number.toString() to it.name }
+                    is BenchSelection.Coach -> team.coaches.firstOrNull { it.id == sel.coachId }
+                        ?.let { coach ->
+                            coach.role to (coach.name ?: stringResource(
+                                if (coach.role == "HC") R.string.match_head_coach
+                                else R.string.match_assistant_coach
+                            ))
+                        }
+                }
+                person?.let { (label, name) ->
+                    BenchFoulDialog(
+                        circleLabel = label,
+                        name = name,
+                        color = if (home) palette.home else palette.away,
+                        isHeadCoach = label == "HC",
+                        // bez glavnog trenera faul se nema kome upisati
+                        enabled = !sending && team.coaches.any { it.role == "HC" },
+                        errorText = errorText,
+                        onFoul = onBenchFoul,
+                        onDismiss = onDismissBench
+                    )
+                }
             }
 
             substitution?.let { draft ->
@@ -398,6 +432,137 @@ private fun PlayerActionDialog(
                                     fontSize = 28.sp,
                                     contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
                                     modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                    if (errorText != null) {
+                        Text(
+                            text = errorText,
+                            color = Color(0xFFD32F2F),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+//---------- Popup za faul trenera ------------------
+private data class FoulOption(val type: String, val label: Int, val code: String)
+
+private val headCoachOptions = listOf(
+    FoulOption(BenchFoulType.COACH_TECHNICAL, R.string.bench_foul_coach_technical, "C"),
+    FoulOption(BenchFoulType.BENCH_TECHNICAL, R.string.bench_foul_team_bench, "B"),
+    FoulOption(BenchFoulType.DISQUALIFYING, R.string.bench_foul_disqualification, "D")
+)
+
+// pomoćni trener i igrač s klupe
+private val benchOptions = listOf(
+    FoulOption(BenchFoulType.BENCH_TECHNICAL, R.string.bench_foul_technical, "B"),
+    FoulOption(BenchFoulType.DISQUALIFYING, R.string.bench_foul_disqualification, "D")
+)
+
+@Composable
+internal fun BenchFoulDialog(
+    circleLabel: String,          // "HC", "AC" ili broj dresa
+    name: String,
+    color: Color,
+    isHeadCoach: Boolean,
+    enabled: Boolean,
+    errorText: String?,
+    onFoul: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalMatchPalette.current
+    // Običan sloj preko ekrana (ne sistemski Dialog), kao i popup igrača.
+    BackHandler(onBack = onDismiss)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = c.panel,
+            contentColor = c.text,
+            // dodir na sam popup ne smije ga zatvoriti
+            modifier = Modifier
+                .width(460.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+        ) {
+            ProvideTextStyle(TextStyle(fontFamily = InterFamily)) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Box(Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PlayerCircle(circleLabel, color, size = 48.dp)
+                            Text(
+                                text = name,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
+                        Text(
+                            text = "✕",
+                            fontSize = 28.sp,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .clickable(onClick = onDismiss)
+                                .padding(8.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        (if (isHeadCoach) headCoachOptions else benchOptions).forEach { option ->
+                            Button(
+                                onClick = { onFoul(option.type) },
+                                enabled = enabled,
+                                modifier = Modifier.fillMaxWidth(),
+                                border = BorderStroke(2.dp, c.line),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = c.button,
+                                    contentColor = c.buttonText,
+                                    disabledContainerColor = c.button.copy(alpha = 0.35f),
+                                    disabledContentColor = c.buttonText.copy(alpha = 0.5f)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(option.label),
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "(${option.code})",
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(start = 8.dp)
                                 )
                             }
                         }
@@ -1070,7 +1235,9 @@ private fun PlayerCircle(
 private fun BenchRow(
     state: MatchUiState,
     quarterLabel: String,
-    onSubstitutionClick: (TeamSide) -> Unit
+    onSubstitutionClick: (TeamSide) -> Unit,
+    onCoachClick: (TeamSide, Int) -> Unit,
+    onBenchPlayerClick: (TeamSide, Int) -> Unit
 ) {
     val c = LocalMatchPalette.current
     Row(
@@ -1082,7 +1249,9 @@ private fun BenchRow(
         BenchPanel(
             state.homeTeam, c.home, quarterLabel, false,
             { onSubstitutionClick(TeamSide.Home) },
-            Modifier.weight(1f).fillMaxHeight()
+            Modifier.weight(1f).fillMaxHeight(),
+            onCoachClick = { onCoachClick(TeamSide.Home, it) },
+            onPlayerClick = { onBenchPlayerClick(TeamSide.Home, it) }
         )
         Box(
             Modifier
@@ -1093,7 +1262,9 @@ private fun BenchRow(
         BenchPanel(
             state.awayTeam, c.away, quarterLabel, true,
             { onSubstitutionClick(TeamSide.Away) },
-            Modifier.weight(1f).fillMaxHeight()
+            Modifier.weight(1f).fillMaxHeight(),
+            onCoachClick = { onCoachClick(TeamSide.Away, it) },
+            onPlayerClick = { onBenchPlayerClick(TeamSide.Away, it) }
         )
     }
 }
@@ -1105,7 +1276,9 @@ private fun BenchPanel(
     quarterLabel: String,
     mirrored: Boolean,
     onSubstitutionClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCoachClick: (Int) -> Unit = {},
+    onPlayerClick: (Int) -> Unit = {}
 ) {
     val c = LocalMatchPalette.current
     val substitution = stringResource(R.string.match_substitution)
@@ -1167,18 +1340,20 @@ private fun BenchPanel(
                                 if (coach.role == "HC") R.string.match_head_coach
                                 else R.string.match_assistant_coach
                             ),
-                        color = color,
+                        color = if(coach.disqualified) Color.Gray else color,
                         size = 56.dp,
-                        width = 64.dp
+                        width = 64.dp,
+                        onClick = if (coach.disqualified) null else { { onCoachClick(coach.id) } }
                     )
                 }
-                team.players.filter { !it.onCourt }.forEach {
+                team.players.filter { !it.onCourt }.forEach { player ->
                     PlayerChip(
-                        number = it.number.toString(),
-                        name = shortName(it.name),
-                        color = if (it.disqualified) Color.Gray else color,
+                        number = player.number.toString(),
+                        name = shortName(player.name),
+                        color = if (player.disqualified) Color.Gray else color,
                         size = 56.dp,
-                        width = 64.dp
+                        width = 64.dp,
+                        onClick = if (player.disqualified) null else { { onPlayerClick(player.id) } }
                     )
                 }
             }
