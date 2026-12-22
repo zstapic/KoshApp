@@ -17,6 +17,7 @@ class MatchEventService
     // tip u API-ju => ['tip' => tip u bazi, 'group' => skupina koja određuje polja i provjere]
     //   player  = događaj igrača na terenu: team + player_id (koš, faul igrača)
     //   timeout = timeout ekipe: team + minute (1-10)
+    //   hcc     = challenge glavnog trenera: team + coach_id + minute (1-10)
     //   substitution = zamjena: team + player_id (ulazi) + player_out_id (izlazi)
     //   quarter_end = kraj četvrtine: samo quarter (bez ekipe, igrača i minute)
     private const TYPES = [
@@ -28,6 +29,7 @@ class MatchEventService
         'foul_unsportsmanlike' => ['tip' => 'Nesportska_U', 'group' => 'player'],
         'foul_disqualifying' => ['tip' => 'Diskvalifikacijska_D', 'group' => 'player'],
         'timeout' => ['tip' => 'Timeout', 'group' => 'timeout'],
+        'HCC' => ['tip' => 'HCC', 'group' => 'hcc'],
         'substitution' => ['tip' => 'Zamjena', 'group' => 'substitution'],
         'quarter_end' => ['tip' => 'Zavrsi_cetvrtinu', 'group' => 'quarter_end'],
     ];
@@ -63,6 +65,13 @@ class MatchEventService
                 'player_id'     => $no,
                 'player_out_id' => $no,
                 'coach_id'      => $no,
+            ],
+            'hcc' => [
+                'team'          => $team,
+                'coach_id'      => ['required', 'integer'],
+                'minute'        => ['required', 'integer', 'between:1,10'],
+                'player_id'     => $no,
+                'player_out_id' => $no,
             ],
             // player_out_id nije uvijek obavezan (vidi checkSubstitution), pa se tamo provjerava
             'substitution' => [
@@ -202,6 +211,7 @@ class MatchEventService
         return match ($group) {
             'player'  => $this->checkPlayer($state, $data),
             'timeout' => $this->checkTimeout($state, $data),
+            'hcc'     => $this->checkHcc($state, $data),
             'substitution' => $this->checkSubstitution($state, $data),
             'quarter_end' => null,
         };
@@ -330,12 +340,7 @@ class MatchEventService
     {
         $team = $state[$data['team']];
 
-        // produžetak traje 5 minuta
-        if ((int) $data['quarter'] >= 5 && (int) $data['minute'] > 5) {
-            throw ValidationException::withMessages([
-                'minute' => ['Produžetak traje 5 minuta, minuta mora biti između 1 i 5.'],
-            ]);
-        }
+        $this->checkOvertimeMinute($data);
 
         if ($team['timeouts_remaining'] <= 0) {
             return $this->error('Ekipa je iskoristila sve timeoute.', 'timeout_limit_reached', 409);
@@ -353,6 +358,37 @@ class MatchEventService
         }
 
         return null;
+    }
+
+    // Skupina 'hcc': glavni trener te ekipe, jedan challenge po utakmici.
+    private function checkHcc(array $state, array $data): ?JsonResponse
+    {
+        $this->checkOvertimeMinute($data);
+
+        $team = $state[$data['team']];
+
+        $coach = collect($team['coaches'])->firstWhere('coach_id', (int) $data['coach_id']);
+        if (! $coach || $coach['role'] !== 'head') {
+            throw ValidationException::withMessages([
+                'coach_id' => ['Trener nije glavni trener ove ekipe.'],
+            ]);
+        }
+
+        if (count($team['hcc']) >= 1) {
+            return $this->error('Ekipa je već iskoristila HCC.', 'hcc_limit_reached', 409);
+        }
+
+        return null;
+    }
+
+    // produžetak traje 5 minuta
+    private function checkOvertimeMinute(array $data): void
+    {
+        if ((int) $data['quarter'] >= 5 && (int) $data['minute'] > 5) {
+            throw ValidationException::withMessages([
+                'minute' => ['Produžetak traje 5 minuta, minuta mora biti između 1 i 5.'],
+            ]);
+        }
     }
 
     private function isSame(Aktivnost $e, Utakmica $m, array $data, ?int $teamId): bool

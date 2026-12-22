@@ -635,6 +635,72 @@ class MatchEventTest extends TestCase
         $this->postJson($this->url(), $this->body(['player_id' => $this->home[5]]))->assertCreated();
     }
 
+    // ------------------------------------------------------------ HCC
+
+    private function seedCoach(int $team, string $uloga = 'Glavni'): int
+    {
+        $id = DB::table('trener')->insertGetId([
+            'ime' => 'Trener', 'prezime' => $uloga, 'broj_licence' => "T-$team-$uloga",
+            'id_klub' => DB::table('selekcija')->where('id', $team)->value('id_klub'),
+        ]);
+        DB::table('utakmica_trener')->insert([
+            'id_utakmica' => $this->match, 'id_trener' => $id, 'id_selekcija' => $team, 'uloga' => $uloga,
+        ]);
+
+        return $id;
+    }
+
+    private function hccBody(int $coach, array $over = []): array
+    {
+        return array_merge([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => 'HCC',
+            'team' => 'home',
+            'coach_id' => $coach,
+            'quarter' => 1,
+            'minute' => 7,
+        ], $over);
+    }
+
+    public function test_zapisuje_hcc(): void
+    {
+        $coach = $this->seedCoach($this->homeTeam);
+        $body = $this->hccBody($coach);
+
+        $this->postJson($this->url(), $body)
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'HCC')
+            ->assertJsonPath('data.coach_id', $coach)
+            ->assertJsonPath('state.home.hcc.0.quarter', 1)
+            ->assertJsonPath('state.home.hcc.0.minute', 7);
+
+        $this->assertDatabaseHas('aktivnost', [
+            'id' => $body['id'], 'tip' => 'HCC', 'id_trener' => $coach,
+            'id_selekcija' => $this->homeTeam, 'minuta' => 7, 'cetvrtina' => 1,
+        ]);
+    }
+
+    public function test_drugi_hcc_iste_ekipe_je_odbijen(): void
+    {
+        $coach = $this->seedCoach($this->homeTeam);
+
+        $this->postJson($this->url(), $this->hccBody($coach))->assertCreated();
+        $this->postJson($this->url(), $this->hccBody($coach, ['minute' => 8]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'hcc_limit_reached');
+    }
+
+    public function test_hcc_moze_samo_glavni_trener_te_ekipe(): void
+    {
+        $assistant = $this->seedCoach($this->homeTeam, 'Pomocni');
+        $awayHead = $this->seedCoach($this->awayTeam);
+
+        $this->postJson($this->url(), $this->hccBody($assistant))->assertJsonValidationErrors('coach_id');
+        $this->postJson($this->url(), $this->hccBody($awayHead))->assertJsonValidationErrors('coach_id');
+
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+
     // ------------------------------------------------------------ pristup
 
     public function test_nepostojeca_utakmica_je_404(): void
