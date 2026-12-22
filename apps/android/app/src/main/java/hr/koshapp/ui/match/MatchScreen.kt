@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -122,6 +124,10 @@ fun MatchContent(
     onEndQuarterConfirm: () -> Unit = {},
     onDismissEndQuarter: () -> Unit = {},
     onStartNextQuarter: () -> Unit = {},
+    confirmUndo: Boolean = false,
+    onUndoClick: () -> Unit = {},
+    onUndoConfirm: () -> Unit = {},
+    onDismissUndo: () -> Unit = {},
     errorText: String? = null
 ) {
     val quarterLabel = if (state.isOvertime) "OT" else "Q${state.quarter}"
@@ -179,6 +185,15 @@ fun MatchContent(
                 }
             }
 
+            // lijevo dolje, u praznom kutu ekrana
+            UndoButton(
+                enabled = state.lastEvent != null && !sending,
+                onClick = onUndoClick,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 12.dp, bottom = 12.dp)
+            )
+
             popupPlayer?.let { (player, color) ->
                 PlayerActionDialog(
                     player = player,
@@ -207,13 +222,25 @@ fun MatchContent(
             }
 
             if (confirmEndQuarter) {
-                EndQuarterDialog(
-                    quarterLabel = quarterLabel,
+                ConfirmDialog(
+                    message = stringResource(R.string.match_end_quarter_confirm, quarterLabel),
                     sending = sending,
                     errorText = errorText,
                     onConfirm = onEndQuarterConfirm,
                     onDismiss = onDismissEndQuarter
                 )
+            }
+
+            if (confirmUndo) {
+                state.lastEvent?.let { event ->
+                    ConfirmDialog(
+                        message = stringResource(R.string.match_undo_confirm, undoEventLabel(event)),
+                        sending = sending,
+                        errorText = errorText,
+                        onConfirm = onUndoConfirm,
+                        onDismiss = onDismissUndo
+                    )
+                }
             }
 
             timeoutTeam?.let { side ->
@@ -526,11 +553,11 @@ private fun SubstitutionColumn(
     }
 }
 
-// ---------- Popup za potvrdu kraja četvrtine ----------
+// ---------- Popup za potvrdu (kraj četvrtine, poništavanje) ----------
 
 @Composable
-private fun EndQuarterDialog(
-    quarterLabel: String,
+private fun ConfirmDialog(
+    message: String,
     sending: Boolean,
     errorText: String?,
     onConfirm: () -> Unit,
@@ -567,7 +594,7 @@ private fun EndQuarterDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = stringResource(R.string.match_end_quarter_confirm, quarterLabel),
+                        text = message,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -605,6 +632,58 @@ private fun EndQuarterDialog(
                 }
             }
         }
+    }
+}
+
+// Opis zadnjeg događaja za potvrdu poništavanja, npr. "koš 2 boda (#8)"
+@Composable
+private fun undoEventLabel(event: LastEventUi): String {
+    val name = stringResource(
+        when (event.type) {
+            "score_1" -> R.string.match_event_score_1
+            "score_2" -> R.string.match_event_score_2
+            "score_3" -> R.string.match_event_score_3
+            "foul_personal" -> R.string.match_event_foul_personal
+            "foul_technical" -> R.string.match_event_foul_technical
+            "foul_unsportsmanlike" -> R.string.match_event_foul_unsportsmanlike
+            "foul_disqualifying" -> R.string.match_event_foul_disqualifying
+            "timeout" -> R.string.match_event_timeout
+            "substitution" -> R.string.match_event_substitution
+            "quarter_end" -> R.string.match_event_quarter_end
+            else -> R.string.match_event_other
+        }
+    )
+    return if (event.playerNumber != null) {
+        stringResource(R.string.match_event_with_player, name, event.playerNumber)
+    } else {
+        name
+    }
+}
+
+// Okrugli gumb sa simbolom poništavanja
+@Composable
+private fun UndoButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = LocalMatchPalette.current
+    val alpha = if (enabled) 1f else 0.35f
+    Box(
+        modifier = modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(c.buttonAlt.copy(alpha = alpha))
+            .border(2.dp, c.line.copy(alpha = alpha), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_undo),
+            contentDescription = stringResource(R.string.match_undo),
+            tint = c.buttonText.copy(alpha = alpha),
+            modifier = Modifier.size(28.dp)
+        )
     }
 }
 
