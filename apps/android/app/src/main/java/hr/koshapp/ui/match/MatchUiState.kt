@@ -36,7 +36,7 @@ data class PlayerUi(
 
 data class CoachUi(
     val role: String,      // "HC" ili "AC"
-    val name: String?      // null ako ime nije poznato
+    val name: String?,     // null ako ime nije poznato
     val id: Int = 0      // id trenera s poslužitelja (treba za HCC)
 )
 
