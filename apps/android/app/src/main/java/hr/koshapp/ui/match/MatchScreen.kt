@@ -648,6 +648,7 @@ private fun undoEventLabel(event: LastEventUi): String {
             "foul_unsportsmanlike" -> R.string.match_event_foul_unsportsmanlike
             "foul_disqualifying" -> R.string.match_event_foul_disqualifying
             "timeout" -> R.string.match_event_timeout
+            "HCC"->R.string.match_event_hcc
             "substitution" -> R.string.match_event_substitution
             "quarter_end" -> R.string.match_event_quarter_end
             else -> R.string.match_event_other
