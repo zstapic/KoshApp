@@ -68,6 +68,7 @@ data class PlayerStateDto(
 )
 
 data class CoachStateDto(
+    @SerializedName("coach_id") val coachId: Int,
     @SerializedName("first_name") val firstName: String?,
     @SerializedName("last_name") val lastName: String?,
     val role: String?

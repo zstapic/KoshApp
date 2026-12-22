@@ -37,6 +37,10 @@ class MatchViewModel(
     private val _timeoutTeam = MutableStateFlow<TeamSide?>(null)
     val timeoutTeam: StateFlow<TeamSide?> = _timeoutTeam.asStateFlow()
 
+    // ekipa za koju je otvoren popup izbora minute HCC-a (null ako popup nije otvoren)
+    private val _hccTeam = MutableStateFlow<TeamSide?>(null)
+    val hccTeam: StateFlow<TeamSide?> = _hccTeam.asStateFlow()
+
     // zamjena u tijeku (null ako popup nije otvoren)
     private val _substitution = MutableStateFlow<SubstitutionDraft?>(null)
     val substitution: StateFlow<SubstitutionDraft?> = _substitution.asStateFlow()
@@ -63,6 +67,7 @@ class MatchViewModel(
         _uiState.value = MatchScreenState.Loading
         _selected.value = null
         _timeoutTeam.value = null
+        _hccTeam.value = null
         _substitution.value = null
         _confirmEndQuarter.value = false
         viewModelScope.launch {
@@ -95,6 +100,18 @@ class MatchViewModel(
     fun clearTimeoutPicker() {
         _error.value = null
         _timeoutTeam.value = null
+    }
+
+    // Dodir na slobodno HCC polje otvara popup za izbor minute.
+    fun onHccClick(side: TeamSide) {
+        if (!isQuarterOpen()) return
+        _error.value = null
+        _hccTeam.value = side
+    }
+
+    fun clearHccPicker() {
+        _error.value = null
+        _hccTeam.value = null
     }
 
     // Dodir na "Zamjena" otvara popup za zamjenu u toj ekipi.
@@ -140,6 +157,8 @@ class MatchViewModel(
         send(type, player.side, playerId = player.playerId)
     }
 
+
+
     // Dodir na "Završi četvrtinu" otvara potvrdu, da se ne stisne slučajno.
     fun onEndQuarterClick() {
         if (!isQuarterOpen()) return
@@ -180,11 +199,26 @@ class MatchViewModel(
         send("timeout", side, minute = minute)
     }
 
+
+    // HCC glavnog trenera odabrane ekipe u odabranoj minuti (četvrtinu dodaje send).
+    fun onHcc(minute: Int) {
+        val side = _hccTeam.value ?: return
+        val match = (_uiState.value as? MatchScreenState.Success)?.match ?: return
+        val team = if (side == TeamSide.Home) match.homeTeam else match.awayTeam
+        val headCoach = team.coaches.firstOrNull { it.role == "HC" }
+        if (headCoach == null) {
+            _error.value = EventError("Ekipa nema upisanog glavnog trenera.")
+            return
+        }
+        send("HCC", side, coachId = headCoach.id, minute = minute)
+    }
+
     // Zajednički put za sve vrste događaja: nova vrsta je samo drugačiji type i polja.
     private fun send(
         type: String,
         side: TeamSide?,
         playerId: Int? = null,
+        coachId: Int? = null,
         playerOutId: Int? = null,
         minute: Int? = null
     ) {
@@ -199,6 +233,7 @@ class MatchViewModel(
                 null -> null   // kraj četvrtine nema ekipu
             },
             playerId = playerId,
+            coachId = coachId,
             playerOutId = playerOutId,
             minute = minute,
             quarter = current.match.quarter
@@ -219,6 +254,7 @@ class MatchViewModel(
                     team = body.team,
                     playerId = body.playerId,
                     playerOutId = body.playerOutId,
+                    coachId = body.coachId,
                     quarter = body.quarter,
                     minute = body.minute
                 )
@@ -227,6 +263,7 @@ class MatchViewModel(
                     pending = null
                     _selected.value = null
                     _timeoutTeam.value = null
+                    _hccTeam.value = null
                     _substitution.value = null
                     _confirmEndQuarter.value = false
                     _uiState.value = MatchScreenState.Success(it.toUi())
@@ -253,6 +290,7 @@ class MatchViewModel(
         val team: String?,
         val playerId: Int?,
         val playerOutId: Int?,
+        val coachId: Int?,
         val minute: Int?,
         val quarter: Int
     )
