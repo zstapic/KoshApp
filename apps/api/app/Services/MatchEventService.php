@@ -127,6 +127,59 @@ class MatchEventService
         });
     }
 
+    // Poništavanje događaja (KOSH-126). Poništiti se može samo zadnji neponišteni događaj,
+    // jer bi poništavanje događaja usred utakmice moglo napraviti nedosljedno stanje
+    // (npr. faul igraču koji je ušao zamjenom koju smo poništili). Događaj ostaje u tablici
+    // s oznakom ponisten te vremenom i korisnikom poništenja, a stanje se ponovno izvodi iz ostalih.
+    // Ponovljeni zahtjev za isti događaj je siguran: vraća stanje i ne poništava sljedeći događaj.
+    public function undo(Utakmica $utakmica, string $eventId, int $userId, ?int $tokenId): JsonResponse
+    {
+        return DB::transaction(function () use ($utakmica, $eventId, $userId, $tokenId) {
+            // isto zaključavanje kao pri upisu, da se undo i novi događaj ne preklope
+            $m = Utakmica::lockForUpdate()->find($utakmica->id);
+
+            $event = Aktivnost::where('id_utakmica', $m->id)->where('id', $eventId)->first();
+            if (! $event) {
+                return $this->error('Događaj nije pronađen.', 'event_not_found', 404);
+            }
+
+            if ($event->ponisten) {
+                return $this->respond($event, $m, 200);
+            }
+
+            if ($m->status !== 'U_tijeku') {
+                return $this->error('Utakmica nije u tijeku.', 'match_not_in_progress', 409);
+            }
+
+            if ($error = $this->checkDevice($m, $tokenId)) {
+                return $error;
+            }
+
+            $lastSequence = (int) Aktivnost::where('id_utakmica', $m->id)->where('ponisten', false)->max('redni_broj');
+            if ((int) $event->redni_broj !== $lastSequence) {
+                return $this->error('Može se poništiti samo zadnji događaj.', 'not_last_event', 409);
+            }
+
+            $event->forceFill([
+                'ponisten'          => true,
+                'ponisten_u'        => now(),
+                'ponistio_korisnik' => $userId,
+            ])->save();
+
+            return $this->respond($event, $m, 200);
+        });
+    }
+
+    // Utakmicu vodi uređaj (token) koji ju je započeo.
+    private function checkDevice(Utakmica $m, ?int $tokenId): ?JsonResponse
+    {
+        if ($m->id_token_pokretanja !== null && $tokenId !== null && (int) $m->id_token_pokretanja !== $tokenId) {
+            return $this->error('Utakmicu vodi drugi uređaj.', 'match_locked', 409);
+        }
+
+        return null;
+    }
+
     // Pravila igre i stanja utakmice. Vraća odgovor s greškom ili null ako je sve u redu.
     private function checkRules(Utakmica $m, array $data, ?int $tokenId): ?JsonResponse
     {
@@ -134,9 +187,8 @@ class MatchEventService
             return $this->error('Utakmica nije u tijeku.', 'match_not_in_progress', 409);
         }
 
-        // utakmicu vodi uređaj (token) koji ju je započeo
-        if ($m->id_token_pokretanja !== null && $tokenId !== null && (int) $m->id_token_pokretanja !== $tokenId) {
-            return $this->error('Utakmicu vodi drugi uređaj.', 'match_locked', 409);
+        if ($error = $this->checkDevice($m, $tokenId)) {
+            return $error;
         }
 
         $state = $this->stateService->build($m);
@@ -342,12 +394,20 @@ class MatchEventService
             'quarter'       => (int) $e->cetvrtina,
             'minute'        => $e->minuta !== null ? (int) $e->minuta : null,
             'is_undone'     => (bool) $e->ponisten,
+            'undone_at'     => $e->ponisten_u !== null ? Carbon::parse($e->ponisten_u)->utc()->format('Y-m-d\TH:i:s\Z') : null,
+            'undone_by'     => $e->ponistio_korisnik !== null ? (int) $e->ponistio_korisnik : null,
             'created_at'    => Carbon::parse($e->kreirano)->utc()->format('Y-m-d\TH:i:s\Z'),
         ];
     }
 
     // tip u bazi (Kos_2) => tip u API-ju (score_2)
     private function apiType(string $tip): string
+    {
+        return self::apiTypeOf($tip);
+    }
+
+    // isto, dostupno i stanju utakmice (last_event)
+    public static function apiTypeOf(string $tip): string
     {
         foreach (self::TYPES as $api => $def) {
             if ($def['tip'] === $tip) {
