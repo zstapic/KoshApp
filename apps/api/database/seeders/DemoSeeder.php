@@ -49,6 +49,7 @@ class DemoSeeder extends Seeder
             ['Dominik', 'Blažević', '2013-10-05'],
             ['Leon', 'Grgić', '2013-04-17'],
         ];
+        $idIgraciA = [];
         foreach ($igraciA as $i => [$ime, $prezime, $datum]) {
             $igrac = DB::table('igrac')->insertGetId([
                 'ime' => $ime, 'prezime' => $prezime, 'datum_rodenja' => $datum,
@@ -57,6 +58,7 @@ class DemoSeeder extends Seeder
             DB::table('nastupa_za_selekciju')->insert([
                 'id_igrac' => $igrac, 'id_selekcija' => $selA, 'id_sezona' => $sezona,
             ]);
+            $idIgraciA[] = $igrac;
         }
 
         // clubB
@@ -77,6 +79,7 @@ class DemoSeeder extends Seeder
             ['Roko', 'Mlinarić', '2013-10-21'],
             ['Fran', 'Vidović', '2013-06-07'],
         ];
+        $idIgraciB = [];
         foreach ($igraciB as $i => [$ime, $prezime, $datum]) {
             $igrac = DB::table('igrac')->insertGetId([
                 'ime' => $ime, 'prezime' => $prezime, 'datum_rodenja' => $datum,
@@ -85,15 +88,14 @@ class DemoSeeder extends Seeder
             DB::table('nastupa_za_selekciju')->insert([
                 'id_igrac' => $igrac, 'id_selekcija' => $selB, 'id_sezona' => $sezona,
             ]);
+            $idIgraciB[] = $igrac;
         }
 
         // coaches (one head and one assistant per club)
-        DB::table('trener')->insert([
-            ['ime' => 'Dario', 'prezime' => 'Horvat', 'broj_licence' => 'VZ-T-1', 'id_klub' => $klubA],
-            ['ime' => 'Nikola', 'prezime' => 'Bešić', 'broj_licence' => 'VZ-T-2', 'id_klub' => $klubA],
-            ['ime' => 'Zoran', 'prezime' => 'Petrović', 'broj_licence' => 'VZ-T-3', 'id_klub' => $klubB],
-            ['ime' => 'Igor', 'prezime' => 'Radić', 'broj_licence' => 'VZ-T-4', 'id_klub' => $klubB],
-        ]);
+        $trenerA1 = DB::table('trener')->insertGetId(['ime' => 'Dario', 'prezime' => 'Horvat', 'broj_licence' => 'VZ-T-1', 'id_klub' => $klubA]);
+        $trenerA2 = DB::table('trener')->insertGetId(['ime' => 'Nikola', 'prezime' => 'Bešić', 'broj_licence' => 'VZ-T-2', 'id_klub' => $klubA]);
+        $trenerB1 = DB::table('trener')->insertGetId(['ime' => 'Zoran', 'prezime' => 'Petrović', 'broj_licence' => 'VZ-T-3', 'id_klub' => $klubB]);
+        $trenerB2 = DB::table('trener')->insertGetId(['ime' => 'Igor', 'prezime' => 'Radić', 'broj_licence' => 'VZ-T-4', 'id_klub' => $klubB]);
 
         // hall and referees
         $dvorana = DB::table('dvorana')->insertGetId(['naziv' => 'Sportska dvorana Ludbreg', 'mjesto' => 'Ludbreg', 'id_savez' => $savez]);
@@ -102,19 +104,53 @@ class DemoSeeder extends Seeder
         $sudac2 = DB::table('sudac')->insertGetId(['ime' => 'Božo', 'prezime' => 'Borić', 'id_savez' => $savez]);
         $sudac3 = DB::table('sudac')->insertGetId(['ime' => 'Stjepan', 'prezime' => 'Hrastić', 'id_savez' => $savez]);
 
-        // one scheduled match (no events yet)
-        DB::table('utakmica')->insert([
+        // two scheduled matches (no events yet), home/away swapped in the second one
+        $utakmica1 = DB::table('utakmica')->insertGetId([
             'broj_utakmice' => 1, 'kolo' => 1, 'id_izdanje_lige' => $izdanje,
             'id_selekcija_domacin' => $selA, 'id_selekcija_gost' => $selB,
             'datum_vrijeme' => '2026-11-15 10:00:00', 'id_dvorana' => $dvorana,
             'id_glavni_sudac' => $sudac1, 'id_sudac_1' => $sudac2, 'id_sudac_2' => $sudac3,
             'id_zapisnicar' => $zapisnicar,
         ]);
+        $utakmica2 = DB::table('utakmica')->insertGetId([
+            'broj_utakmice' => 2, 'kolo' => 2, 'id_izdanje_lige' => $izdanje,
+            'id_selekcija_domacin' => $selB, 'id_selekcija_gost' => $selA,
+            'datum_vrijeme' => '2026-12-29 10:00:00', 'id_dvorana' => $dvorana,
+            'id_glavni_sudac' => $sudac1, 'id_sudac_1' => $sudac2, 'id_sudac_2' => $sudac3,
+            'id_zapisnicar' => $zapisnicar,
+        ]);
 
-        // 3 tables are left with no demo data:
-        // - utakmica_sastav
-        // - utakmica_trener
-        // - aktivnost
-        // because they hold data that is inserted before or during a match
+        // rosters and coaches for both matches, so the tablet shows players straight away
+        foreach ([$utakmica1, $utakmica2] as $utakmica) {
+            $this->sastav($utakmica, $selA, $idIgraciA);
+            $this->sastav($utakmica, $selB, $idIgraciB);
+
+            DB::table('utakmica_trener')->insert([
+                ['id_utakmica' => $utakmica, 'id_selekcija' => $selA, 'id_trener' => $trenerA1, 'uloga' => 'Glavni'],
+                ['id_utakmica' => $utakmica, 'id_selekcija' => $selA, 'id_trener' => $trenerA2, 'uloga' => 'Pomocni'],
+                ['id_utakmica' => $utakmica, 'id_selekcija' => $selB, 'id_trener' => $trenerB1, 'uloga' => 'Glavni'],
+                ['id_utakmica' => $utakmica, 'id_selekcija' => $selB, 'id_trener' => $trenerB2, 'uloga' => 'Pomocni'],
+            ]);
+        }
+
+        // aktivnost is left empty: events are created during a match
+    }
+
+    /**
+     * Roster of one team for one match: jersey numbers 4..13,
+     * the first five players start and the first one is the captain.
+     */
+    private function sastav(int $utakmica, int $selekcija, array $igraci): void
+    {
+        foreach ($igraci as $i => $igrac) {
+            DB::table('utakmica_sastav')->insert([
+                'id_utakmica' => $utakmica,
+                'id_igrac' => $igrac,
+                'id_selekcija' => $selekcija,
+                'broj_dresa' => $i + 4,
+                'kapetan' => $i === 0,
+                'u_prvoj_petorci' => $i < 5,
+            ]);
+        }
     }
 }
