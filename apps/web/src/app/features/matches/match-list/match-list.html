@@ -1,0 +1,78 @@
+<div class="card">
+  <div class="header">
+    <h2>Utakmice</h2>
+    <a class="btn btn-primary" routerLink="/utakmice/novi">+ Nova utakmica</a>
+  </div>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Broj utakmice</th>
+        <th>Kolo</th>
+        <th>Izdanje lige</th>
+        <th>Selekcija domaćin</th>
+        <th>Selekcija gost</th>
+        <th>Datum i Vrijeme</th>
+        <th>Dvorana</th>
+        <th>Glavni sudac</th>
+        <th>Pomoćni sudac 1</th>
+        <th>Pomoćni sudac 2</th>
+        <th>Zapisničar</th>
+        <th>Pomoćni zapisničar</th>
+        <th>Mjeritelj vremena</th>
+        <th>Operater 24s</th>
+        <th>Status</th>
+        <th>Početak</th>
+        <th>Token pokretanja</th>
+        <th>Završetak</th>
+        <th>Rezultat domaćin</th>
+        <th>Rezultat gost</th>
+        <th>Prosvjed</th>
+        <th>Prosvjed napomena</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (m of matches(); track m.id) {
+        <tr>
+          <td class="name">{{ m.match_number }}</td>
+          <td class="name">{{ m.round }}</td>
+          <td class="name">{{ m.id_league }}</td>
+          <td class="name">{{ teamNames().get(m.id_host) }}</td>
+          <td class="name">{{ teamNames().get(m.id_guest) }}</td>
+          <td class="name">{{ m.date }}</td>
+          <td class="name">{{ hallNames().get(m.id_hall) }}</td>
+          <td class="name">{{ refereeNames().get(m.id_referee) }}</td>
+          <td class="name">{{ refereeName(m.id_umpire1) }}</td>
+          <td class="name">{{ refereeName(m.id_umpire2) }}</td>
+          <td class="name">{{ userNames().get(m.id_scribber) }}</td>
+          <td class="name">{{ m.extra_scribber }}</td>
+          <td class="name">{{ m.time_keeper }}</td>
+          <td class="name">{{ m.operater_24s }}</td>
+          <td class="name">{{ m.status }}</td>
+          <td class="name">{{ m.start }}</td>
+          <td class="name">{{ m.id_start_token }}</td>
+          <td class="name">{{ m.finish }}</td>
+          <td class="name">{{ m.result_host }}</td>
+          <td class="name">{{ m.result_guest }}</td>
+          <td class="name">{{ m.protest }}</td>
+          <td class="name">{{ m.protest_footnote }}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-secondary" [routerLink]="['/utakmice', m.id, 'uredi']">Uredi</a>
+              <button class="btn btn-danger" (click)="remove(m)">Obriši</button>
+            </div>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td class="empty" colspan="23">Još nema utakmica.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
