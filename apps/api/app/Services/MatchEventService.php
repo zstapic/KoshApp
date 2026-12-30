@@ -16,7 +16,9 @@ class MatchEventService
 {
     // tip u API-ju => ['tip' => tip u bazi, 'group' => skupina koja određuje polja i provjere]
     //   player  = događaj igrača na terenu: team + player_id (koš, faul igrača)
-    //   coach = faul glavnog trenera (C, B): team + coach_id
+    //   coach = faul glavnog trenera (C): team + coach_id
+    //   bench = B glavnom treneru (tehnički klupe ili diskvalifikacija osobe s klupe): team + coach_id (glavni trener)
+    //           + po želji player_id (igrač s klupe) ILI assistant_coach_id (pomoćni trener) koji je isključen
     //   disqualifying = D faul: team + player_id (igrač) ILI coach_id (glavni trener)
     //   timeout = timeout ekipe: team + minute (1-10)
     //   hcc     = challenge glavnog trenera: team + coach_id + minute (1-10)
@@ -31,7 +33,7 @@ class MatchEventService
         'foul_unsportsmanlike' => ['tip' => 'Nesportska_U', 'group' => 'player'],
         'foul_disqualifying' => ['tip' => 'Diskvalifikacijska_D', 'group' => 'disqualifying'],
         'foul_coach_technical' => ['tip' => 'Tehnicka_C', 'group' => 'coach'],
-        'foul_bench_technical' => ['tip' => 'Tehnicka_B', 'group' => 'coach'],
+        'foul_bench_technical' => ['tip' => 'Tehnicka_B', 'group' => 'bench'],
         'timeout' => ['tip' => 'Timeout', 'group' => 'timeout'],
         'HCC' => ['tip' => 'HCC', 'group' => 'hcc'],
         'substitution' => ['tip' => 'Zamjena', 'group' => 'substitution'],
@@ -55,7 +57,9 @@ class MatchEventService
         $team = ['required', Rule::in(['home', 'away'])];
         $no = ['prohibited'];
 
-        return $base + match (self::TYPES[$type]['group'] ?? null) {
+        $group = self::TYPES[$type]['group'] ?? null;
+
+        $rules = match ($group) {
             'player' => [
                 'team'          => $team,
                 'player_id'     => ['required', 'integer'],
@@ -76,6 +80,16 @@ class MatchEventService
                 'player_id'     => $no,
                 'player_out_id' => $no,
                 'minute'        => $no,
+            ],
+            // B se uvijek upisuje glavnom treneru. Ako je B zbog diskvalifikacije osobe s klupe,
+            // šalje se i ta osoba (igrač ili pomoćni trener), da se zna tko mora napustiti klupu.
+            'bench' => [
+                'team'               => $team,
+                'coach_id'           => ['required', 'integer'],
+                'player_id'          => ['nullable', 'integer', 'prohibits:assistant_coach_id'],
+                'assistant_coach_id' => ['nullable', 'integer'],
+                'player_out_id'      => $no,
+                'minute'             => $no,
             ],
             'timeout' => [
                 'team'          => $team,
@@ -109,6 +123,13 @@ class MatchEventService
             // nepoznat tip: pravilo 'type' gore ga već odbija
             default => ['team' => $team],
         };
+
+        // isključenog pomoćnog trenera prima samo 'bench'
+        if ($group !== 'bench') {
+            $rules['assistant_coach_id'] = $no;
+        }
+
+        return $base + $rules;
     }
 
     public function record(Utakmica $utakmica, array $data, ?int $tokenId): JsonResponse
@@ -142,6 +163,7 @@ class MatchEventService
                 'tip'             => self::TYPES[$data['type']]['tip'],
                 'id_igrac'        => $data['player_id'] ?? null,
                 'id_trener'       => $data['coach_id'] ?? null,
+                'id_pomocni_trener' => $data['assistant_coach_id'] ?? null,
                 'id_igrac_izlazi' => $data['player_out_id'] ?? null,
                 'id_selekcija'    => $teamId,
                 'cetvrtina'       => $data['quarter'],
@@ -232,6 +254,7 @@ class MatchEventService
                 ? $this->checkCoach($state, $data)
                 : $this->checkPlayer($state, $data),
             'coach'   => $this->checkCoach($state, $data),
+            'bench'   => $this->checkBench($state, $data),
             'timeout' => $this->checkTimeout($state, $data),
             'hcc'     => $this->checkHcc($state, $data),
             'substitution' => $this->checkSubstitution($state, $data),
@@ -324,6 +347,46 @@ class MatchEventService
             return $this->error('Trener ' . $coach['last_name'] . ' je isključen.', 'coach_disqualified', 409);
         }
  
+        return null;
+    }
+
+    // Skupina 'bench': glavni trener prima B, a osoba s klupe (ako je poslana) mora biti
+    // igrač koji nije na terenu ili pomoćni trener iste ekipe, i još nije isključena.
+    private function checkBench(array $state, array $data): ?JsonResponse
+    {
+        if ($error = $this->checkCoach($state, $data)) {
+            return $error;
+        }
+
+        $team = $state[$data['team']];
+
+        if (isset($data['player_id'])) {
+            $player = collect($team['players'])->firstWhere('player_id', (int) $data['player_id']);
+            if (! $player) {
+                throw ValidationException::withMessages([
+                    'player_id' => ['Igrač nije u sastavu ove ekipe.'],
+                ]);
+            }
+            if ($player['is_disqualified']) {
+                return $this->error('Igrač ' . $player['last_name'] . ' je isključen.', 'player_disqualified', 409);
+            }
+            if ($player['on_court']) {
+                return $this->error('Igrač je na terenu, faul se upisuje igraču.', 'player_on_court', 409);
+            }
+        }
+
+        if (isset($data['assistant_coach_id'])) {
+            $assistant = collect($team['coaches'])->firstWhere('coach_id', (int) $data['assistant_coach_id']);
+            if (! $assistant || $assistant['role'] !== 'assistant') {
+                throw ValidationException::withMessages([
+                    'assistant_coach_id' => ['Trener nije pomoćni trener ove ekipe.'],
+                ]);
+            }
+            if ($assistant['is_disqualified']) {
+                return $this->error('Trener ' . $assistant['last_name'] . ' je isključen.', 'coach_disqualified', 409);
+            }
+        }
+
         return null;
     }
 
@@ -441,6 +504,7 @@ class MatchEventService
             && $e->tip === self::TYPES[$data['type']]['tip']
             && $this->sameId($e->id_igrac, $data['player_id'] ?? null)
             && $this->sameId($e->id_trener, $data['coach_id'] ?? null)
+            && $this->sameId($e->id_pomocni_trener, $data['assistant_coach_id'] ?? null)
             && $this->sameId($e->id_igrac_izlazi, $data['player_out_id'] ?? null)
             && $this->sameId($e->id_selekcija, $teamId)
             && $this->sameId($e->minuta, $data['minute'] ?? null)
@@ -471,6 +535,7 @@ class MatchEventService
             'player_id'     => $e->id_igrac !== null ? (int) $e->id_igrac : null,
             'player_out_id' => $e->id_igrac_izlazi !== null ? (int) $e->id_igrac_izlazi : null,
             'coach_id'      => $e->id_trener !== null ? (int) $e->id_trener : null,
+            'assistant_coach_id' => $e->id_pomocni_trener !== null ? (int) $e->id_pomocni_trener : null,
             'quarter'       => (int) $e->cetvrtina,
             'minute'        => $e->minuta !== null ? (int) $e->minuta : null,
             'is_undone'     => (bool) $e->ponisten,

@@ -1073,14 +1073,21 @@ class MatchEventTest extends TestCase
     }
  
     // za D to znači da se ne smiju poslati i igrač i trener
+    // (B prima igrača s klupe, to pokrivaju testovi isključenja klupe niže)
     #[DataProvider('vrsteFaulovaTrenera')]
     public function test_faul_trenera_ne_prima_i_igraca(string $type): void
     {
         $body = $this->coachBody($type, $this->seedCoach(), ['player_id' => $this->home[0]]);
  
-        $this->postJson($this->url(), $body)
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors($type === 'foul_disqualifying' ? 'coach_id' : 'player_id');
+        $response = $this->postJson($this->url(), $body);
+
+        if ($type === 'foul_bench_technical') {
+            // igrač je na terenu, pa se faul upisuje njemu, a ne klupi
+            $response->assertStatus(409)->assertJsonPath('code', 'player_on_court');
+        } else {
+            $response->assertUnprocessable()
+                ->assertJsonValidationErrors($type === 'foul_disqualifying' ? 'coach_id' : 'player_id');
+        }
  
         $this->assertDatabaseCount('aktivnost', 0);
     }
@@ -1185,6 +1192,168 @@ class MatchEventTest extends TestCase
         }
     }
  
+    // ------------------------------------------------------------ isključenje osobe s klupe
+
+    private function benchBody(int $head, array $over = []): array
+    {
+        return $this->coachBody('foul_bench_technical', $head, $over);
+    }
+
+    private function igracKlupe(\Illuminate\Testing\TestResponse $response, int $id): array
+    {
+        return $this->igrac($response, $id);
+    }
+
+    public function test_diskvalifikacija_igraca_s_klupe_je_b_treneru_a_igrac_je_iskljucen(): void
+    {
+        $head = $this->seedCoach();
+        $body = $this->benchBody($head, ['player_id' => $this->home[5]]);
+
+        $response = $this->postJson($this->url(), $body)
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'foul_bench_technical')
+            ->assertJsonPath('data.coach_id', $head)
+            ->assertJsonPath('data.player_id', $this->home[5])
+            ->assertJsonPath('data.assistant_coach_id', null)
+            ->assertJsonPath('state.home.team_fouls_current_quarter', 0);
+
+        // faul je B glavnom treneru, a ne u kućici igrača
+        $trener = $this->trener($response, $head);
+        $this->assertSame(['B'], array_column($trener['fouls'], 'type'));
+        $this->assertFalse($trener['is_disqualified']);
+
+        $igrac = $this->igracKlupe($response, $this->home[5]);
+        $this->assertTrue($igrac['is_disqualified']);
+        $this->assertFalse($igrac['on_court']);
+        $this->assertSame([], $igrac['fouls']);
+
+        $this->assertDatabaseHas('aktivnost', [
+            'id' => $body['id'], 'tip' => 'Tehnicka_B', 'id_trener' => $head, 'id_igrac' => $this->home[5],
+        ]);
+    }
+
+    public function test_iskljuceni_igrac_s_klupe_ne_moze_ponovno_dobiti_faul_ni_uci(): void
+    {
+        $head = $this->seedCoach();
+        $this->postJson($this->url(), $this->benchBody($head, ['player_id' => $this->home[5]]))->assertCreated();
+
+        $this->postJson($this->url(), $this->benchBody($head, ['player_id' => $this->home[5]]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'player_disqualified');
+
+        $this->postJson($this->url(), $this->subBody())
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'player_disqualified');
+
+        $this->assertDatabaseCount('aktivnost', 1);
+    }
+
+    public function test_diskvalifikacija_pomocnog_trenera_je_b_glavnom_a_pomocni_je_iskljucen(): void
+    {
+        $head = $this->seedCoach();
+        $assistant = $this->seedCoach('home', 'Pomocni');
+        $body = $this->benchBody($head, ['assistant_coach_id' => $assistant]);
+
+        $response = $this->postJson($this->url(), $body)
+            ->assertCreated()
+            ->assertJsonPath('data.coach_id', $head)
+            ->assertJsonPath('data.assistant_coach_id', $assistant)
+            ->assertJsonPath('data.player_id', null);
+
+        $this->assertSame(['B'], array_column($this->trener($response, $head)['fouls'], 'type'));
+        $this->assertFalse($this->trener($response, $head)['is_disqualified']);
+        $this->assertTrue($this->trener($response, $assistant)['is_disqualified']);
+        $this->assertSame([], $this->trener($response, $assistant)['fouls']);
+
+        $this->postJson($this->url(), $this->benchBody($head, ['assistant_coach_id' => $assistant]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'coach_disqualified');
+
+        $this->assertDatabaseHas('aktivnost', ['id' => $body['id'], 'id_pomocni_trener' => $assistant]);
+    }
+
+    public function test_tri_iskljucenja_klupe_iskljucuju_glavnog_trenera(): void
+    {
+        $head = $this->seedCoach();
+        $assistant = $this->seedCoach('home', 'Pomocni');
+
+        $this->postJson($this->url(), $this->benchBody($head, ['player_id' => $this->home[5]]))->assertCreated();
+        $this->postJson($this->url(), $this->benchBody($head, ['assistant_coach_id' => $assistant]))->assertCreated();
+        $response = $this->postJson($this->url(), $this->benchBody($head))->assertCreated();
+
+        $this->assertTrue($this->trener($response, $head)['is_disqualified']);
+    }
+
+    public function test_osoba_s_klupe_mora_biti_ispravna(): void
+    {
+        $head = $this->seedCoach();
+        $assistant = $this->seedCoach('home', 'Pomocni');
+        $gost = $this->seedCoach('away', 'Pomocni');
+
+        // igrač s terena: faul se upisuje igraču
+        $this->postJson($this->url(), $this->benchBody($head, ['player_id' => $this->home[0]]))
+            ->assertStatus(409)->assertJsonPath('code', 'player_on_court');
+        // igrač druge ekipe
+        $this->postJson($this->url(), $this->benchBody($head, ['player_id' => $this->away[5]]))
+            ->assertUnprocessable()->assertJsonValidationErrors('player_id');
+        // glavni trener nije pomoćni, a trener druge ekipe nije u ovoj ekipi
+        $this->postJson($this->url(), $this->benchBody($head, ['assistant_coach_id' => $head]))
+            ->assertUnprocessable()->assertJsonValidationErrors('assistant_coach_id');
+        $this->postJson($this->url(), $this->benchBody($head, ['assistant_coach_id' => $gost]))
+            ->assertUnprocessable()->assertJsonValidationErrors('assistant_coach_id');
+        // ne mogu oba odjednom
+        $this->postJson($this->url(), $this->benchBody($head, ['player_id' => $this->home[5], 'assistant_coach_id' => $assistant]))
+            ->assertUnprocessable()->assertJsonValidationErrors('player_id');
+
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+
+    public function test_osoba_s_klupe_ne_moze_se_poslati_uz_ostale_faulove_trenera(): void
+    {
+        $head = $this->seedCoach();
+        $assistant = $this->seedCoach('home', 'Pomocni');
+
+        foreach (['foul_coach_technical', 'foul_disqualifying'] as $type) {
+            $this->postJson($this->url(), $this->coachBody($type, $head, ['assistant_coach_id' => $assistant]))
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('assistant_coach_id');
+        }
+
+        $this->assertDatabaseCount('aktivnost', 0);
+    }
+
+    public function test_ponovljeno_iskljucenje_klupe_ne_stvara_duplikat_a_drugi_igrac_je_konflikt(): void
+    {
+        $head = $this->seedCoach();
+        $body = $this->benchBody($head, ['player_id' => $this->home[5]]);
+
+        $this->postJson($this->url(), $body)->assertCreated();
+        $this->postJson($this->url(), $body)->assertOk()->assertJsonPath('data.id', $body['id']);
+        $this->postJson($this->url(), array_merge($body, ['player_id' => $this->home[4]]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'event_id_conflict');
+
+        $this->assertDatabaseCount('aktivnost', 1);
+    }
+
+    public function test_undo_iskljucenja_klupe_vraca_osobu(): void
+    {
+        $head = $this->seedCoach();
+        $assistant = $this->seedCoach('home', 'Pomocni');
+        [$igracId, $pomocniId] = $this->postEvents(
+            $this->benchBody($head, ['player_id' => $this->home[5]]),
+            $this->benchBody($head, ['assistant_coach_id' => $assistant])
+        );
+
+        $response = $this->postJson($this->undoUrl($pomocniId))->assertOk();
+        $this->assertFalse($this->trener($response, $assistant)['is_disqualified']);
+        $this->assertCount(1, $this->trener($response, $head)['fouls']);
+
+        $response = $this->postJson($this->undoUrl($igracId))->assertOk();
+        $this->assertFalse($this->igracKlupe($response, $this->home[5])['is_disqualified']);
+        $this->assertSame([], $this->trener($response, $head)['fouls']);
+    }
+
     //------------------------------------kraj četvrtine
 
     private function quarterEndBody(array $over = []): array
