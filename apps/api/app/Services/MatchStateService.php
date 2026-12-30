@@ -58,6 +58,7 @@ class MatchStateService
         $points = [];   // bodovi po igraču
         $fouls = [];    // faulovi po igraču
         $coachFouls = [];
+        $benchOut = ['players' => [], 'coaches' => []];   // osobe s klupe isključene (B glavnom treneru)
         $onCourt = [];
         $timeouts = ['home' => [], 'away' => []];
         $hcc = ['home' => [], 'away' => []];
@@ -91,6 +92,14 @@ class MatchStateService
                 }
             } elseif ($e->id_trener && isset(self::COACH_FOULS[$e->tip])) {
                 $coachFouls[$e->id_trener][] = ['event_id' => $e->id, 'type' => self::COACH_FOULS[$e->tip], 'quarter' => $q];
+                if ($e->tip === 'Tehnicka_B') {
+                    if ($e->id_igrac) {
+                        $benchOut['players'][$e->id_igrac] = true;
+                    }
+                    if ($e->id_pomocni_trener) {
+                        $benchOut['coaches'][$e->id_pomocni_trener] = true;
+                    }
+                }
             } elseif ($e->tip === 'Zamjena') {
                 if ($e->id_igrac_izlazi) {
                     $onCourt[$e->id_igrac_izlazi] = false;
@@ -111,7 +120,7 @@ class MatchStateService
         // nakon quarter_end računa se za četvrtinu koja slijedi (npr. novo poluvrijeme)
         $timeoutQuarter = $quarterOpen ? $quarter : $quarter + 1;
 
-        $teamState = function (string $side) use ($teams, $names, $score, $teamFouls, $timeouts, $hcc, $lineup, $coaches, $points, $fouls, $coachFouls, $onCourt, $timeoutQuarter) {
+        $teamState = function (string $side) use ($teams, $names, $score, $teamFouls, $timeouts, $hcc, $lineup, $coaches, $points, $fouls, $coachFouls, $benchOut, $onCourt, $timeoutQuarter) {
             $id = $teams[$side];
 
             return [
@@ -122,7 +131,7 @@ class MatchStateService
                 'timeouts' => $timeouts[$side],
                 'timeouts_remaining' => $this->timeoutsRemaining($timeouts[$side], $timeoutQuarter),
                 'hcc' => $hcc[$side],
-                'players' => $lineup->where('id_selekcija', $id)->map(function ($p) use ($points, $fouls, $onCourt) {
+                'players' => $lineup->where('id_selekcija', $id)->map(function ($p) use ($points, $fouls, $onCourt, $benchOut) {
                     $f = $fouls[$p->id_igrac] ?? [];
 
                     $fouls_by_category = array_count_values(array_column($f, 'type'));
@@ -136,7 +145,8 @@ class MatchStateService
                         || $technical >= 2
                         || $unsportsmanlike >= 2
                         || ($technical >= 1 && $unsportsmanlike >= 1)
-                        || $disqualifying >= 1;
+                        || $disqualifying >= 1
+                        || isset($benchOut['players'][$p->id_igrac]);
 
                     return [
                         'player_id' => (int) $p->id_igrac, 'jersey_number' => (int) $p->broj_dresa,
@@ -146,7 +156,7 @@ class MatchStateService
                         'is_disqualified' => $disqualified,
                     ];
                 })->sortBy('jersey_number')->values()->all(),
-                'coaches' => $coaches->where('id_selekcija', $id)->map(function ($c) use ($coachFouls) {
+                'coaches' => $coaches->where('id_selekcija', $id)->map(function ($c) use ($coachFouls, $benchOut) {
                     $f = $coachFouls[$c->id_trener] ?? [];
                     $types = array_count_values(array_column($f, 'type'));
                     
@@ -154,7 +164,8 @@ class MatchStateService
                     $b_count = $types['B'] ?? 0;
                     $disqualified = ($types['D'] ?? 0) >= 1
                         || $c_count >= 2
-                        || $c_count + $b_count >= 3;
+                        || $c_count + $b_count >= 3
+                        || isset($benchOut['coaches'][$c->id_trener]);
 
                     return [
                         'coach_id' => (int) $c->id_trener, 'first_name' => $c->ime, 'last_name' => $c->prezime,
