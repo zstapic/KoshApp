@@ -11,7 +11,8 @@ data class MatchEventRequest(
     val quarter: Int,
     val minute: Int? = null,                          // minuta igre u četvrtini (timeout, HCC)
     @SerializedName("player_out_id") val playerOutId: Int? = null, // igrač koji izlazi (zamjena)
-    @SerializedName("coach_id") val coachId: Int? = null              // glavni trener (HCC)
+    @SerializedName("coach_id") val coachId: Int? = null,             // glavni trener (HCC, faulovi trenera i klupe)
+    @SerializedName("assistant_coach_id") val assistantCoachId: Int? = null // isključeni pomoćni trener (B uz diskvalifikaciju)
 )
 
 data class MatchEventResponse(val state: MatchStateDto)

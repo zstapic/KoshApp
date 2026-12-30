@@ -190,9 +190,10 @@ class MatchViewModel(
         send(type, player.side, playerId = player.playerId)
     }
 
-    //Faul za odabranog (pomoćnog)trenera ili igrača klupe
-        // Sve se upisuje glavnom treneru. Glavnom ide odabrani tip, a pomoćnom treneru
-        // i igraču s klupe uvijek tehnička pogreška klupe glavnom treneru (B).
+    // Faul za odabranog (pomoćnog) trenera ili igrača klupe.
+    // Sve se upisuje glavnom treneru. Glavnom ide odabrani tip (C, B ili D), a pomoćnom treneru
+    // i igraču s klupe uvijek tehnička pogreška klupe glavnom treneru (B). Kod diskvalifikacije
+    // šalje se i tko je isključen, da poslužitelj zna da više ne smije dobiti faul.
     fun onBenchFoul(type: String) {
         val selection = _benchSelection.value ?: return
         val match = (_uiState.value as? MatchScreenState.Success)?.match ?: return
@@ -200,10 +201,18 @@ class MatchViewModel(
         val headCoach = team.coaches.firstOrNull { it.role == "HC" } ?: return
         val isHeadCoach = selection is BenchSelection.Coach && selection.coachId == headCoach.id
 
+        if (isHeadCoach) {
+            send(type = type, side = selection.side, coachId = headCoach.id)
+            return
+        }
+
+        val disqualified = type == BenchFoulType.DISQUALIFYING
         send(
-            type = if (isHeadCoach) type else BenchFoulType.BENCH_TECHNICAL,
+            type = BenchFoulType.BENCH_TECHNICAL,
             side = selection.side,
+            playerId = if (disqualified && selection is BenchSelection.Player) selection.playerId else null,
             coachId = headCoach.id,
+            assistantCoachId = if (disqualified && selection is BenchSelection.Coach) selection.coachId else null
         )
     }
 
@@ -335,6 +344,7 @@ class MatchViewModel(
         playerOutId: Int? = null,
         minute: Int? = null,
         coachId: Int? = null,
+        assistantCoachId: Int? = null,
     ) {
         val current = _uiState.value as? MatchScreenState.Success ?: return
         if (_sending.value) return
@@ -349,6 +359,7 @@ class MatchViewModel(
             playerId = playerId,
             playerOutId = playerOutId,
             coachId = coachId,
+            assistantCoachId = assistantCoachId,
             minute = minute,
             quarter = current.match.quarter
         )
@@ -369,6 +380,7 @@ class MatchViewModel(
                     playerId = body.playerId,
                     playerOutId = body.playerOutId,
                     coachId = body.coachId,
+                    assistantCoachId = body.assistantCoachId,
                     quarter = body.quarter,
                     minute = body.minute
                 )
@@ -406,6 +418,7 @@ class MatchViewModel(
         val playerId: Int?,
         val playerOutId: Int?,
         val coachId: Int?,
+        val assistantCoachId: Int?,
         val minute: Int?,
         val quarter: Int
     )
