@@ -2234,13 +2234,25 @@ paths:
         | `score_1`, `score_2`, `score_3` | da | da (na terenu) | - | - | - |
         | `foul_personal`, `foul_technical`, `foul_unsportsmanlike` | da | da (na terenu) | - | - | - |
         | `foul_disqualifying` | da | da **ili** `coach_id` | - | da **ili** `player_id` | - |
-        | `foul_coach_technical` (C), `foul_bench_technical` (B) | da | - | - | da | - |
+        | `foul_coach_technical` (C) | da | - | - | da (glavni trener) | - |
+        | `foul_bench_technical` (B) | da | opcionalno (igrač s klupe) | - | da (glavni trener) | - |
         | `substitution` | da | da (ulazi, s klupe) | da (izlazi, s terena) | - | - |
         | `timeout` | da | - | - | - | da (1-10) |
         | `hcc` | da | - | - | - | opcionalno |
         | `quarter_end` | - | - | - | - | - |
 
-        `player_id` i `coach_id` nikad nisu istovremeno popunjeni.
+        `player_id` i `coach_id` nikad nisu istovremeno popunjeni, osim kod
+        `foul_bench_technical` (vidi dolje).
+
+        ### Faul klupe (B) i diskvalifikacija osobe s klupe
+        Svi faulovi klupe upisuju se glavnom treneru (`coach_id`). Ako je B izrečen zbog
+        diskvalifikacije igrača s klupe ili pomoćnog trenera, uz njega se šalje tko je
+        isključen, kao **jedan** događaj:
+        - igrač s klupe: `player_id` (ne smije biti na terenu, tada faul ide igraču);
+        - pomoćni trener: `assistant_coach_id`.
+
+        Ne mogu se poslati oba odjednom. Isključena osoba više ne može dobiti faul niti
+        ući u igru. Poništavanje (undo) vraća B i isključenu osobu zajedno.
         `quarter` mora biti jednak trenutnoj četvrtini (5 i više = produžeci).
 
         ### Pravila igre (server, `409`)
@@ -2249,6 +2261,9 @@ paths:
         - Koš i faul igrača samo za igrača na terenu (`player_not_on_court`).
         - Limit timeouta **(pravilo po poluvremenima potvrditi)** (`timeout_limit_reached`).
         - Isključenje trenera prema pravilniku **(potvrditi)** (`coach_disqualified`).
+        - B za igrača s klupe koji je već isključen (`player_disqualified`) ili je na
+          terenu (`player_on_court`), te B za već isključenog pomoćnog trenera
+          (`coach_disqualified`).
         - Nakon `quarter_end` 4. četvrtine ili produžetka nova četvrtina počinje samo
           ako je rezultat izjednačen; inače se utakmica može samo završiti
           (`match_must_finish`).
@@ -2434,7 +2449,11 @@ paths:
       description: |
         Sve vrijednosti izračunate su iz neponištenih događaja: rezultat, rezultat po
         četvrtinama, running score, faulovi igrača i trenera, ekipni faulovi u
-        trenutnoj četvrtini, bonus, timeouti, igrači na terenu i trenutna četvrtina.
+        trenutnoj četvrtini i po svim četvrtinama, bonus, timeouti, igrači na terenu,
+        početna petorka, igrači koji su ušli zamjenom i trenutna četvrtina.
+
+        Odgovor sadrži sve podatke koji su potrebni za bilo koji prikaz utakmice
+        (moderni i classic), pa novi prikaz ne zahtijeva izmjene API-ja.
 
         **Uloga:** scorer (samo dodijeljene), admin
       x-roles: [scorer, admin]
@@ -3887,7 +3906,7 @@ components:
         | `foul_unsportsmanlike` | Nesportska_U | Nesportski faul (U) |
         | `foul_disqualifying` | Diskvalifikacijska_D | Diskvalificirajući faul (D), igrač ili trener |
         | `foul_coach_technical` | Tehnicka_C | Tehnički faul trenera (C) |
-        | `foul_bench_technical` | Tehnicka_B | Tehnički faul klupe (B), upisuje se treneru |
+        | `foul_bench_technical` | Tehnicka_B | Tehnički faul klupe (B), upisuje se glavnom treneru; uz njega se može poslati isključeni igrač s klupe ili pomoćni trener |
         | `substitution` | Zamjena | Zamjena |
         | `timeout` | Timeout | Timeout |
         | `hcc` | HCC | Izazov trenera |
@@ -3926,7 +3945,9 @@ components:
         player_id:
           type: integer
           nullable: true
-          description: Igrač (kod zamjene igrač koji ulazi)
+          description: |
+            Igrač (kod zamjene igrač koji ulazi). Kod `foul_bench_technical` igrač
+            s klupe koji je isključen.
           example: 101
         player_out_id:
           type: integer
@@ -3935,7 +3956,13 @@ components:
         coach_id:
           type: integer
           nullable: true
-          description: Trener (faulovi C, B i D trenera)
+          description: Glavni trener (faulovi C, B i D trenera)
+        assistant_coach_id:
+          type: integer
+          nullable: true
+          description: |
+            Samo kod `foul_bench_technical`: pomoćni trener koji je isključen
+            (diskvalifikacija klupe). Ne šalje se zajedno s `player_id`.
         quarter:
           type: integer
           minimum: 1
@@ -3977,6 +4004,11 @@ components:
         coach_id:
           type: integer
           nullable: true
+          example: null
+        assistant_coach_id:
+          type: integer
+          nullable: true
+          description: Isključeni pomoćni trener (samo `foul_bench_technical`)
           example: null
         quarter:
           type: integer
@@ -4020,7 +4052,7 @@ components:
           example: 2
     PlayerState:
       type: object
-      required: [player_id, jersey_number, first_name, last_name, points, fouls, foul_count, on_court, is_disqualified]
+      required: [player_id, jersey_number, license_number, first_name, last_name, is_starter, entered_game, points, fouls, foul_count, on_court, is_disqualified]
       properties:
         player_id:
           type: integer
@@ -4028,6 +4060,10 @@ components:
         jersey_number:
           type: integer
           example: 4
+        license_number:
+          type: string
+          description: Broj licence igrača (stupac "Licence no." na zapisniku)
+          example: '001'
         first_name:
           type: string
           example: Luka
@@ -4037,6 +4073,17 @@ components:
         is_captain:
           type: boolean
           example: true
+        is_starter:
+          type: boolean
+          description: Igrač je u početnoj petorci
+          example: true
+        entered_game:
+          type: boolean
+          description: |
+            Igrač je ušao u igru zamjenom (poništene zamjene se ne broje). Igrači iz
+            početne petorke imaju `is_starter`, a `entered_game` postaje `true` tek ako
+            se nakon izlaska ponovno vrate zamjenom.
+          example: false
         points:
           type: integer
           example: 14
@@ -4056,11 +4103,15 @@ components:
           example: false
     CoachState:
       type: object
-      required: [coach_id, role, fouls, is_disqualified]
+      required: [coach_id, license_number, role, fouls, is_disqualified]
       properties:
         coach_id:
           type: integer
           example: 7
+        license_number:
+          type: string
+          description: Broj licence trenera
+          example: '788'
         first_name:
           type: string
           example: Ivan
@@ -4076,6 +4127,9 @@ components:
             $ref: '#/components/schemas/FoulEntry'
         is_disqualified:
           type: boolean
+          description: |
+            Isključen (D, dva C ili tri tehnička u zbroju C + B). Pomoćni trener je
+            isključen i kad je zbog njega glavnom treneru upisan B uz diskvalifikaciju klupe.
           example: false
     TimeoutEntry:
       type: object
@@ -4096,7 +4150,7 @@ components:
           example: 7
     TeamState:
       type: object
-      required: [club_team, score, team_fouls_current_quarter, in_bonus, timeouts, timeouts_remaining, players, coaches]
+      required: [club_team, score, team_fouls_current_quarter, team_fouls_by_quarter, in_bonus, timeouts, timeouts_remaining, players, coaches]
       properties:
         club_team:
           $ref: '#/components/schemas/IdName'
@@ -4106,6 +4160,17 @@ components:
         team_fouls_current_quarter:
           type: integer
           example: 3
+        team_fouls_by_quarter:
+          type: array
+          description: |
+            Ekipni faulovi po četvrtinama, redom 1. do 4. četvrtina (uvijek 4 broja).
+            Faulovi u produžecima broje se u 4. četvrtinu. Broje se faulovi igrača
+            (P, T, U, D); faulovi trenera i klupe se ne broje. Poništeni faulovi se ne broje.
+          minItems: 4
+          maxItems: 4
+          items:
+            type: integer
+          example: [2, 4, 1, 3]
         in_bonus:
           type: boolean
           description: Ekipa je u bonusu **(pravilo potvrditi)**
