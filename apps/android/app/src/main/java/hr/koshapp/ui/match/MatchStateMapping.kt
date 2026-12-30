@@ -1,6 +1,7 @@
 package hr.koshapp.ui.match
 
 import hr.koshapp.data.model.CoachStateDto
+import hr.koshapp.data.model.FoulDto
 import hr.koshapp.data.model.MatchStateDto
 import hr.koshapp.data.model.PlayerStateDto
 import hr.koshapp.data.model.QuarterScoreDto
@@ -55,6 +56,7 @@ private fun TeamStateDto.toUi() = TeamUi(
     name = clubTeam?.name ?: "",
     score = score,
     teamFoulsInQuarter = teamFoulsCurrentQuarter,
+    teamFoulsByQuarter = List(4) { teamFoulsByQuarter?.getOrNull(it) ?: 0 },
     inBonus = inBonus,
     timeoutsUsedFirstHalf = timeouts.count { it.quarter in 1..2 },
     timeoutsUsedSecondHalf = timeouts.count { it.quarter in 3..4 },
@@ -74,12 +76,21 @@ private fun PlayerStateDto.toUi() = PlayerUi(
     points = points,
     fouls = foulCount,
     onCourt = onCourt,
-    disqualified = isDisqualified
+    disqualified = isDisqualified,
+    licenseNumber = licenseNumber,
+    isCaptain = isCaptain,
+    isStarter = isStarter,
+    enteredGame = enteredGame,
+    foulList = fouls.orEmpty().map { it.toUi() }
 )
 
 private fun CoachStateDto.toUi() = CoachUi(
     id = coachId,
     role = if (role == "head") "HC" else "AC",
     name = "${firstName.orEmpty()} ${lastName.orEmpty()}".trim().ifEmpty { null },
-    disqualified = isDisqualified
+    disqualified = isDisqualified,
+    licenseNumber = licenseNumber,
+    foulList = fouls.orEmpty().map { it.toUi() }
 )
+
+private fun FoulDto.toUi() = FoulUi(type = type, quarter = quarter)

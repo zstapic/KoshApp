@@ -137,6 +137,7 @@ fun MatchContent(
     onUndoClick: () -> Unit = {},
     onUndoConfirm: () -> Unit = {},
     onDismissUndo: () -> Unit = {},
+    onSwitchView: (() -> Unit)? = null,   // prebacivanje na drugi prikaz; stavka izbornika se ne prikazuje ako je null
     errorText: String? = null
 ) {
     val quarterLabel = if (state.isOvertime) "OT" else "Q${state.quarter}"
@@ -202,6 +203,16 @@ fun MatchContent(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = 12.dp, bottom = 12.dp)
+            )
+
+            // gore desno, u kutu sivog zaglavlja s imenima ekipa
+            val classicLabel = stringResource(R.string.match_view_classic)
+            MatchMenuButton(
+                items = listOfNotNull(onSwitchView?.let { MatchMenuItem(classicLabel, it) }),
+                contentColor = palette.text,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 12.dp, end = 12.dp)
             )
 
             popupPlayer?.let { (player, color) ->
