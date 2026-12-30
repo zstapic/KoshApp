@@ -303,6 +303,7 @@ fun MatchContent(
                     maxMinute = if (state.isOvertime || state.quarter > 4) 5 else 10,
                     sending = sending,
                     errorText = errorText,
+                    prompt = stringResource(R.string.match_timeout_pick_minute),
                     onPick = onTimeout,
                     onDismiss = onDismissTimeout
                 )
@@ -318,6 +319,7 @@ fun MatchContent(
                     maxMinute = if (state.isOvertime || state.quarter > 4) 5 else 10,
                     sending = sending,
                     errorText = errorText,
+                    prompt = stringResource(R.string.match_hcc_pick_minute),
                     onPick = onHcc,
                     onDismiss = onDismissHcc
                 )
@@ -878,6 +880,7 @@ private fun MinuteDialog(
     maxMinute: Int,
     sending: Boolean,
     errorText: String?,
+    prompt: String,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -926,24 +929,29 @@ private fun MinuteDialog(
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = stringResource(R.string.match_timeout_pick_minute),
+                        text = prompt,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                    ) {
-                        (1..maxMinute).forEach { minute ->
-                            GrayButton(
-                                text = minute.toString(),
-                                onClick = { onPick(minute) },
-                                enabled = !sending,
-                                border = BorderStroke(2.dp, c.line),
-                                fontSize = 24.sp,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-                            )
+                    // 10 gumba ne stane u jedan red, pa su minute u redovima po 5
+                    (1..maxMinute).chunked(5).forEachIndexed { index, row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = if (index == 0) 0.dp else 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                        ) {
+                            row.forEach { minute ->
+                                GrayButton(
+                                    text = minute.toString(),
+                                    onClick = { onPick(minute) },
+                                    enabled = !sending,
+                                    border = BorderStroke(2.dp, c.line),
+                                    fontSize = 24.sp,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                                )
+                            }
                         }
                     }
                     if (errorText != null) {
@@ -1466,14 +1474,14 @@ private fun SidePanel(
             )
             TwoSides(
                 left = {
-                    TimeoutLine("H1", 2, home.timeoutsUsedFirstHalf, currentHalf) { onTimeoutClick(TeamSide.Home) }
-                    TimeoutLine("H2", 3, home.timeoutsUsedSecondHalf, currentHalf) { onTimeoutClick(TeamSide.Home) }
-                    TimeoutLine("OT", 3, home.timeoutsUsedOvertime, currentHalf) { onTimeoutClick(TeamSide.Home) }
+                    TimeoutLine("H1", 2, home.timeoutsUsedFirstHalf, home.timeoutMinutesFirstHalf, currentHalf) { onTimeoutClick(TeamSide.Home) }
+                    TimeoutLine("H2", 3, home.timeoutsUsedSecondHalf, home.timeoutMinutesSecondHalf, currentHalf) { onTimeoutClick(TeamSide.Home) }
+                    TimeoutLine("OT", 3, home.timeoutsUsedOvertime, home.timeoutMinutesOvertime, currentHalf) { onTimeoutClick(TeamSide.Home) }
                 },
                 right = {
-                    TimeoutLine("H1", 2, away.timeoutsUsedFirstHalf, currentHalf) { onTimeoutClick(TeamSide.Away) }
-                    TimeoutLine("H2", 3, away.timeoutsUsedSecondHalf, currentHalf) { onTimeoutClick(TeamSide.Away) }
-                    TimeoutLine("OT", 3, away.timeoutsUsedOvertime, currentHalf) { onTimeoutClick(TeamSide.Away) }
+                    TimeoutLine("H1", 2, away.timeoutsUsedFirstHalf, away.timeoutMinutesFirstHalf, currentHalf) { onTimeoutClick(TeamSide.Away) }
+                    TimeoutLine("H2", 3, away.timeoutsUsedSecondHalf, away.timeoutMinutesSecondHalf, currentHalf) { onTimeoutClick(TeamSide.Away) }
+                    TimeoutLine("OT", 3, away.timeoutsUsedOvertime, away.timeoutMinutesOvertime, currentHalf) { onTimeoutClick(TeamSide.Away) }
                 }
             )
         }
@@ -1634,6 +1642,7 @@ private fun TimeoutLine(
     label: String,
     slots: Int,
     used: Int,
+    minutes: List<Int?>,
     currentHalf: String,
     onFreeSlotClick: () -> Unit
 ) {
@@ -1642,7 +1651,8 @@ private fun TimeoutLine(
         repeat(slots) { i ->
             val free = i >= used
             SlotBox(
-                text = if (free) "⊕" else "✕",
+                // iskorišteni timeout prikazuje minutu, a ✕ samo ako minuta nije poznata
+                text = if (free) "⊕" else (minutes.getOrNull(i)?.toString() ?: "✕"),
                 modifier = if (free && label == currentHalf) Modifier.clickable(onClick = onFreeSlotClick) else Modifier,
                 width = 36.dp,
                 height = 36.dp,

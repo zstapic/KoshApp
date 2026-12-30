@@ -59,6 +59,9 @@ private fun TeamStateDto.toUi() = TeamUi(
     timeoutsUsedFirstHalf = timeouts.count { it.quarter in 1..2 },
     timeoutsUsedSecondHalf = timeouts.count { it.quarter in 3..4 },
     timeoutsUsedOvertime = timeouts.count { it.quarter > 4 },
+    timeoutMinutesFirstHalf = timeouts.filter { it.quarter in 1..2 }.map { it.minute },
+    timeoutMinutesSecondHalf = timeouts.filter { it.quarter in 3..4 }.map { it.minute },
+    timeoutMinutesOvertime = timeouts.filter { it.quarter > 4 }.map { it.minute },
     hccUsed = hcc.map { if (it.minute != null) "Q${it.quarter} ${it.minute}" else "Q${it.quarter}" },
     coaches = coaches.map { it.toUi() },
     players = players.map { it.toUi() }

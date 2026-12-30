@@ -28,6 +28,10 @@ data class TeamUi(
     val timeoutsUsedFirstHalf: Int,
     val timeoutsUsedSecondHalf: Int,
     val timeoutsUsedOvertime: Int,
+    // minute iskorištenih timeouta po poluvremenu (null ako minuta nije poznata)
+    val timeoutMinutesFirstHalf: List<Int?> = emptyList(),
+    val timeoutMinutesSecondHalf: List<Int?> = emptyList(),
+    val timeoutMinutesOvertime: List<Int?> = emptyList(),
     val hccUsed: List<String>,   // npr. "Q1 7"
     val coaches: List<CoachUi>,   // npr. "HC", "AC"
     val players: List<PlayerUi>
