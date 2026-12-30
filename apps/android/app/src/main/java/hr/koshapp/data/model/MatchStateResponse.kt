@@ -55,6 +55,8 @@ data class TeamStateDto(
     val score: Int,
     @SerializedName("team_fouls_current_quarter") val teamFoulsCurrentQuarter: Int,
     @SerializedName("in_bonus") val inBonus: Boolean,
+    // ekipni faulovi po četvrtinama (1.-4., produžeci u 4.); null ako ih poslužitelj ne pošalje
+    @SerializedName("team_fouls_by_quarter") val teamFoulsByQuarter: List<Int>? = null,
     val timeouts: List<TimeoutDto>,
     val hcc: List<HccDto>,
     val players: List<PlayerStateDto>,
@@ -75,7 +77,20 @@ data class PlayerStateDto(
     val points: Int,
     @SerializedName("foul_count") val foulCount: Int,
     @SerializedName("on_court") val onCourt: Boolean,
-    @SerializedName("is_disqualified") val isDisqualified: Boolean
+    @SerializedName("is_disqualified") val isDisqualified: Boolean,
+    // podaci za classic prikaz; null/false ako ih poslužitelj ne pošalje
+    @SerializedName("license_number") val licenseNumber: String? = null,
+    @SerializedName("is_captain") val isCaptain: Boolean = false,
+    @SerializedName("is_starter") val isStarter: Boolean = false,
+    @SerializedName("entered_game") val enteredGame: Boolean = false,
+    val fouls: List<FoulDto>? = null
+)
+
+// Jedan faul igrača ili trenera: P, T, U, D (igrač) odnosno C, B, D (trener)
+data class FoulDto(
+    @SerializedName("event_id") val eventId: String? = null,
+    val type: String,
+    val quarter: Int
 )
 
 data class CoachStateDto(
@@ -83,5 +98,7 @@ data class CoachStateDto(
     @SerializedName("first_name") val firstName: String?,
     @SerializedName("last_name") val lastName: String?,
     val role: String?,
-    @SerializedName("is_disqualified") val isDisqualified: Boolean = false
+    @SerializedName("is_disqualified") val isDisqualified: Boolean = false,
+    @SerializedName("license_number") val licenseNumber: String? = null,
+    val fouls: List<FoulDto>? = null
 )

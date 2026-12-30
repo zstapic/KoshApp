@@ -24,6 +24,7 @@ data class TeamUi(
     val name: String,
     val score: Int,
     val teamFoulsInQuarter: Int,
+    val teamFoulsByQuarter: List<Int> = List(4) { 0 },   // ekipni faulovi po četvrtinama (1.-4., produžeci u 4.)
     val inBonus: Boolean,
     val timeoutsUsedFirstHalf: Int,
     val timeoutsUsedSecondHalf: Int,
@@ -44,14 +45,28 @@ data class PlayerUi(
     val fouls: Int,
     val onCourt: Boolean,
     val disqualified: Boolean = false,
-    val id: Int = 0
+    val id: Int = 0,
+    // podaci koje koristi classic prikaz
+    val licenseNumber: String? = null,
+    val isCaptain: Boolean = false,
+    val isStarter: Boolean = false,
+    val enteredGame: Boolean = false,    // ušao je u igru zamjenom
+    val foulList: List<FoulUi> = emptyList()
 )
 
 data class CoachUi(
     val role: String,      // "HC" ili "AC"
     val name: String?,      // null ako ime nije poznato
     val id: Int = 0,        // id trenera s poslužitelja (treba za HCC)
-    val disqualified: Boolean = false
+    val disqualified: Boolean = false,
+    val licenseNumber: String? = null,
+    val foulList: List<FoulUi> = emptyList()
+)
+
+// Jedan faul: P, T, U, D (igrač) odnosno C, B, D (trener) i četvrtina u kojoj je izrečen
+data class FoulUi(
+    val type: String,
+    val quarter: Int
 )
 
 // Privremeni podaci za pregled ekrana (do KOSH-106)
